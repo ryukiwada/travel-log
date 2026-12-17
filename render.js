@@ -1,6 +1,6 @@
-import {icon,escapeHTML as esc} from "../core/icons.js";
-import {DESIGN} from "../core/settings.js";
-import {stats} from "../core/demo.js";
+import {icon,escapeHTML as esc} from "./icons.js";
+import {DESIGN} from "./settings.js";
+import {stats} from "./demo.js";
 
 const navItems=[["globe","globe","地球儀"],["trips","luggage","旅行"],["add","plus","登録"],["records","chart","記録"],["settings","settings","設定"]];
 export function nav(active){return navItems.map(([id,ic,label])=>`<button class="nav-item ${active===id?"active":""} ${id==="add"?"nav-add":""}" data-nav="${id}" ${active===id?'aria-current="page"':""}>${icon(ic,22)}<span>${label}</span></button>`).join("");}
@@ -97,8 +97,8 @@ export function settings(s,persisted){
 }
 export function layout(s,active,sub,persisted){
  const body={globe:()=>home(s),trips:()=>trips(s,sub.trips),add,records:()=>records(s,sub.records),settings:()=>settings(s,persisted)}[active]();
- return `<div class="shell"><aside class="sidebar"><a class="brand" href="#globe"><img src="./assets/icon-192.png" alt=""><span><strong>旅の記録</strong><small>TRAVEL LOG</small></span></a><nav aria-label="メインメニュー">${nav(active)}</nav><div class="sidebar-foot"><div class="profile-circle">${icon("person",20)}</div><div><strong>${esc(s.nickname)||"マイプロフィール"}</strong><small>${persisted?"端末内保存":"保存不可"}</small></div></div></aside>
- <div class="workspace"><header class="topbar"><a class="mobile-brand" href="#globe"><img src="./assets/icon-192.png" alt="">旅の記録</a><div class="breadcrumb"><span>旅の記録</span>${icon("chevron",14)}<strong>${navItems.find(x=>x[0]===active)[2]}</strong></div><div class="top-status">${s.demo?'<span class="demo-dot">サンプル表示中</span>':""}<button class="sync-status" data-action="go:settings" title="クラウドは未接続">${icon("local",17)}<span>${persisted?"端末内保存":"保存不可"}</span></button></div></header>
+ return `<div class="shell"><aside class="sidebar"><a class="brand" href="#globe"><img src="./icon-192.png" alt=""><span><strong>旅の記録</strong><small>TRAVEL LOG</small></span></a><nav aria-label="メインメニュー">${nav(active)}</nav><div class="sidebar-foot"><div class="profile-circle">${icon("person",20)}</div><div><strong>${esc(s.nickname)||"マイプロフィール"}</strong><small>${persisted?"端末内保存":"保存不可"}</small></div></div></aside>
+ <div class="workspace"><header class="topbar"><a class="mobile-brand" href="#globe"><img src="./icon-192.png" alt="">旅の記録</a><div class="breadcrumb"><span>旅の記録</span>${icon("chevron",14)}<strong>${navItems.find(x=>x[0]===active)[2]}</strong></div><div class="top-status">${s.demo?'<span class="demo-dot">サンプル表示中</span>':""}<button class="sync-status" data-action="go:settings" title="クラウドは未接続">${icon("local",17)}<span>${persisted?"端末内保存":"保存不可"}</span></button></div></header>
  <main id="main" tabindex="-1">${body}</main><footer class="footer">旅の記録 · Phase 1 <span>Ver.1.0 開発版</span></footer></div>
  <nav class="bottom-nav" aria-label="メインメニュー（モバイル）">${nav(active)}</nav></div>`;
 }

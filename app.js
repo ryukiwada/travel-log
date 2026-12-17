@@ -1,8 +1,8 @@
-import {SettingsRepository} from "./core/repository.js";
-import {DEFAULTS,DESIGN,clone,normalizeSettings,validateImport,exportSettings} from "./core/settings.js";
-import {icon,escapeHTML as esc} from "./core/icons.js";
-import {layout} from "./views/render.js";
-import {mountGlobe} from "./views/globe.js";
+import {SettingsRepository} from "./repository.js";
+import {DEFAULTS,DESIGN,clone,normalizeSettings,validateImport,exportSettings} from "./settings.js";
+import {icon,escapeHTML as esc} from "./icons.js";
+import {layout} from "./render.js";
+import {mountGlobe} from "./globe.js";
 
 const storage={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)};
 const repository=new SettingsRepository(storage);

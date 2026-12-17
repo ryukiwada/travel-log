@@ -1,15 +1,15 @@
 # アーキテクチャ / 今後の実装
 
-## Phase 1の構造
+## Phase 1の構造（フラット配布版）
 
 - index.html: エントリポイント。相対パスでGitHub Pagesのサブディレクトリに対応。
-- css/app.css: CSS変数によるA/B/Cデザイントークン、スマホ/PCレイアウト。
-- js/app.js: 画面ルーティング（ハッシュ）、設定イベント、描画、インポート/エクスポート。
-- js/core/settings.js: バージョン付き設定スキーマと検証。デザイン別アクセント、地図設定は独立。
-- js/core/repository.js: 現時点ではLocalStorage専用のSettingsRepository。後続フェーズでストレージや同期の実装を置き換える境界。キーは旅の記録向けに名前空間化。
-- js/core/demo.js: 架空の表示データ。実記録として保存しない。
-- js/views/render.js: タブごとの画面テンプレート。
-- js/views/globe.js: 概略地球儀プレビュー。Phase 2で正式地図に置換。
+- app.css: CSS変数によるA/B/Cデザイントークン、スマホ/PCレイアウト。
+- app.js: 画面ルーティング（ハッシュ）、設定イベント、描画、インポート/エクスポート。
+- settings.js: バージョン付き設定スキーマと検証。デザイン別アクセント、地図設定は独立。
+- repository.js: 現時点ではLocalStorage専用のSettingsRepository。後続フェーズでストレージや同期の実装を置き換える境界。キーは旅の記録向けに名前空間化。
+- demo.js: 架空の表示データ。実記録として保存しない。
+- render.js: タブごとの画面テンプレート。
+- globe.js: 概略地球儀プレビュー。Phase 2で正式地図に置換。
 - sw.js: 静的ファイルのキャッシュのみ。認証APIや個人データのHTTPレスポンスは対象外。
 
 ## 確定した機能のロードマップ（未実装部分）
