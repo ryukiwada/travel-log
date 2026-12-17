@@ -7,6 +7,8 @@ import {mountRegionMap} from "./region-map.js";
 import {loadIndex} from "./geodata.js";
 import {VisitRepository,VISIT_KEY,visitId,direct,importVisits,exportVisits} from "./visits.js";
 import {searchResults,regionRows} from "./geo-ui.js";
+import {deriveVisitEntries} from "./trips-model.js";
+import {createTripController} from "./trip-controller.js";
 
 const storage={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)};
 const repository=new SettingsRepository(storage);
@@ -17,6 +19,7 @@ let settings=repository.load(),active="globe",sub={trips:"memories",records:"sta
 let toastTimer,confirmAction=null;
 const root=document.documentElement,app=document.getElementById("app"),dialog=document.getElementById("notice");
 const navs=["globe","trips","add","records","settings"];
+const trip=createTripController({render,toast,modal,downloadJSON,getIndex:()=>geo.index,openGeo});
 const subtabs={trips:["memories","plans","wishes"],records:["stats","achievements","goals","recap"]};
 function toast(message){const t=document.getElementById("toast");t.textContent=message;t.classList.add("visible");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("visible"),2800);}
 function parseHash(){
@@ -28,6 +31,10 @@ function parseHash(){
   geo.country=next;geo.region=next&&region&&/^[A-Za-z0-9_-]{1,40}$/.test(region)?region:"";
  }
  if(subtabs[active] && subtabs[active].includes(tab))sub[active]=tab;
+ if(active==="trips"){
+  if(["new","edit","detail"].includes(tab)){sub.trips="memories";trip.syncRoute(tab,region||"");}
+  else trip.syncRoute("list");
+ }
  if(!settings.showCollection&&["achievements","goals"].includes(sub.records))sub.records="stats";
 }
 function navigate(route,tab){
@@ -55,8 +62,9 @@ function render(resetScroll=false){
  if(globe){globe.destroy();globe=null;}
  applyTheme();
  if(!settings.showCollection&&["achievements","goals"].includes(sub.records))sub.records="stats";
- geo.entries=visits.entries;
- app.innerHTML=layout(settings,active,sub,repository.persisted&&visits.persisted,geo);
+ trip.clearUrls();
+ geo.manualEntries=visits.entries;geo.entries=deriveVisitEntries(visits.entries,trip.state.items);geo.tripState=trip.state;
+ app.innerHTML=layout(settings,active,sub,repository.persisted&&visits.persisted&&!trip.state.error,geo,trip.state);
  const canvas=document.getElementById("globe-canvas")||document.getElementById("region-canvas"),country=geo.index?.byId.get(geo.country);
  const msg=document.getElementById("geo-map-message");
  const ops={
@@ -66,8 +74,8 @@ function render(resetScroll=false){
   onZoom:z=>{const el=document.getElementById("zoom-value");if(el)el.textContent=Math.round(z*100)+"%";}
  };
  if(canvas&&geo.index)try{
-  if(canvas.id==="region-canvas"&&country)globe=mountRegionMap(canvas,country,geo.index,visits.entries,settings,geo.region,{...ops,camera:regionCamera,onCamera:v=>regionCamera=v,onSelect:r=>selectRegion(r,true)});
-  else globe=mountGlobe(canvas,settings,geo.index,visits.entries,{...ops,camera:worldCamera,onCamera:v=>worldCamera=v,onCountry:c=>openGeo(c),onOcean:()=>toast("陸地をタップするか、国名を検索してください")});
+  if(canvas.id==="region-canvas"&&country)globe=mountRegionMap(canvas,country,geo.index,geo.entries,settings,geo.region,{...ops,camera:regionCamera,onCamera:v=>regionCamera=v,onSelect:r=>selectRegion(r,true)});
+  else globe=mountGlobe(canvas,settings,geo.index,geo.entries,{...ops,camera:worldCamera,onCamera:v=>worldCamera=v,onCountry:c=>openGeo(c),onOcean:()=>toast("陸地をタップするか、国名を検索してください")});
  }catch(error){if(msg){msg.hidden=false;msg.textContent="地図を表示できません。";}console.warn(error);}
  const globalInput=document.getElementById("geo-search");if(globalInput){globalInput.value=geo.query;updateSearch();}
  const regionalInput=document.getElementById("region-search");if(regionalInput)regionalInput.value=geo.regionQuery;
@@ -83,17 +91,17 @@ async function ensureIndex(){
 function updateSearch(){
  const container=document.getElementById("geo-results");if(!container)return;
  container.hidden=!geo.query.trim()&&!geo.browse;
- container.innerHTML=container.hidden?"":searchResults(geo.index,geo.query,visits.entries,settings,geo.browse,geo.browseFilter);
+ container.innerHTML=container.hidden?"":searchResults(geo.index,geo.query,geo.entries,settings,geo.browse,geo.browseFilter);
 }
 function refreshRegionRows(){
  const c=geo.index?.byId.get(geo.country),el=document.getElementById("region-rows");
- if(c&&el)el.innerHTML=regionRows(c,visits.entries,settings,geo.region,geo.filter,geo.regionQuery);
+ if(c&&el)el.innerHTML=regionRows(c,geo.entries,settings,geo.region,geo.filter,geo.regionQuery,visits.entries);
 }
 function openGeo(c,r=""){
- if(!geo.index?.byId.has(c))return;
+ if(!geo.index?.byId.has(c)){toast("地図情報を読み込めません。地図データの読み込み完了後にお試しください。");return;}
  if(r&&!geo.index.regionById.has(visitId(c,r)))r="";
  geo.query="";geo.browse=false;
- if(geo.country===c){selectRegion(r,Boolean(r));return;}
+ if(active==="globe"&&geo.country===c){selectRegion(r,Boolean(r));return;}
  regionCamera=null;geo.filter="all";geo.regionQuery="";location.hash="#globe/"+c+(r?"/"+r:"");
  if(r)setTimeout(()=>document.querySelector(".geo-registration")?.scrollIntoView({block:"nearest",behavior:"auto"}),140);
 }
@@ -117,7 +125,7 @@ function toggleVisit(key,status){
  if(!validVisitKey(key)||!["visited","wish","plan"].includes(status))return;
  const e=direct(visits.entries,key);
  if(status==="visited"&&e.visited){
-  modal("訪問済みを解除しますか？","この直接登録の訪問回数・訪問日は解除されます。他の地域や国の直接登録はそのまま残ります。",()=>changeVisit(key,x=>{x.visited=false;x.count=null;x.date="";},"訪問済みを解除しました"),"解除");return;
+  modal("訪問済みを解除しますか？","この簡易登録の訪問回数・訪問日は解除されます。他の地域や国の直接登録・旅行記録からの訪問は残ります。",()=>changeVisit(key,x=>{x.visited=false;x.count=null;x.date="";},"訪問済みを解除しました"),"解除");return;
  }
  changeVisit(key,x=>x[status]=!x[status],status==="visited"?"訪問済みに登録しました":"地図のマークを更新しました");
 }
@@ -141,6 +149,7 @@ app.addEventListener("click",e=>{
  if(b.dataset.sub){const [route,tab]=b.dataset.sub.split(":");navigate(route,tab);return;}
  const a=b.dataset.action;if(!a)return;
  const [type,v,...rest]=a.split(":");
+ if(trip.action(type,v))return;
  switch(type){
  case "go":navigate(v,rest[0]);break;
  case "design":update(s=>s.design=v,DESIGN[v].name+"に切り替えました");break;
@@ -159,11 +168,12 @@ app.addEventListener("click",e=>{
  case "geo-country-select":selectRegion("");break;
  case "geo-status":toggleVisit(b.dataset.key,b.dataset.status);break;
  case "geo-quick":toggleVisit(visitId(geo.country,b.dataset.region),"visited");break;
+ case "geo-trip-info":modal("旅行記録から訪問済み","この地域は旅行記録から訪問済みになっています。解除する場合は該当する旅行の訪問地域を編集してください。簡易訪問登録は別に管理できます。",()=>trip.action("trip-filter-place",b.dataset.key),"旅行を見る");break;
  case "geo-retry":ensureIndex();break;
  case "export-visits":downloadJSON(exportVisits(visits.entries),"tabinokiroku-visits.json");break;
  case "import-visits":document.getElementById("import-visits-file")?.click();break;
  case "reset-globe":globe?.reset();break;
- case "feature":modal(rest.join(":"),`この機能は Phase ${v} で実装予定です。現在は Phase 2 です。簡易訪問地域の登録が利用できます。`);break;
+ case "feature":modal(rest.join(":"),`この機能は Phase ${v} で実装予定です。現在は Phase 3 です。旅行の思い出・簡易訪問地域の登録が利用できます。`);break;
  case "export-settings":{
    const url=URL.createObjectURL(new Blob([JSON.stringify(exportSettings(settings),null,2)],{type:"application/json"}));
    const a=document.createElement("a");a.href=url;a.download="tabinokiroku-settings.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);toast("設定バックアップのダウンロードを開始しました");break;}
@@ -173,6 +183,7 @@ app.addEventListener("click",e=>{
 });
 app.addEventListener("change",async e=>{
  const t=e.target;
+ if(trip.change(t))return;
  if(t.id==="region-filter"){geo.filter=t.value;refreshRegionRows();return;}
  if(t.dataset.visitField&&validVisitKey(t.dataset.key)){
   const key=t.dataset.key,field=t.dataset.visitField,value=t.value;
@@ -194,6 +205,7 @@ app.addEventListener("change",async e=>{
  }
 });
 app.addEventListener("input",e=>{
+ if(trip.input(e.target))return;
  if(e.target.id==="geo-search"){geo.query=e.target.value;geo.browse=false;updateSearch();return;}
  if(e.target.id==="region-search"){geo.regionQuery=e.target.value;refreshRegionRows();return;}
  if(e.target.dataset.field==="nickname"){
@@ -204,6 +216,7 @@ app.addEventListener("input",e=>{
  }
 });
 window.addEventListener("hashchange",()=>{parseHash();render(true);});
-parseHash();render();ensureIndex();
+app.addEventListener("submit",e=>{if(e.target.id==="trip-form"){e.preventDefault();trip.save();}});
+parseHash();render();ensureIndex();trip.load();
 window.addEventListener("storage",e=>{if(e.key===VISIT_KEY&&visits.persisted){visits.load();render(false);}});
 if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("PWA offline cache unavailable:",error));

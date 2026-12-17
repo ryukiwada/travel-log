@@ -1,8 +1,8 @@
 // Change the cache version whenever a release changes.
-const CACHE="tabinokiroku-phase2-flat-v1";
-const FILES=["./","./index.html","./manifest.webmanifest","./app.css","./app.js","./settings.js","./repository.js","./icons.js","./demo.js","./render.js","./globe.js","./icon-192.png","./icon-512.png","./icon-maskable.png","./geo-ui.js","./geodata.js","./region-map.js","./visits.js","./geo-index.json","./world-mask.png","./earth.jpg","./regions-africa.json","./regions-asia.json","./regions-europe.json","./regions-namerica.json","./regions-samerica.json","./regions-oceania.json","./regions-other.json"];
-self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
-self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>(key.startsWith("tabinokiroku-phase1-")||key.startsWith("tabinokiroku-phase2-"))&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
+const CACHE="tabinokiroku-phase3-flat-v1";
+const FILES=["./","./index.html","./manifest.webmanifest","./app.css","./app.js","./settings.js","./repository.js","./icons.js","./demo.js","./render.js","./globe.js","./icon-192.png","./icon-512.png","./icon-maskable.png","./geo-ui.js","./geodata.js","./region-map.js","./visits.js","./geo-index.json","./world-mask.png","./earth.jpg","./regions-africa.json","./regions-asia.json","./regions-europe.json","./regions-namerica.json","./regions-samerica.json","./regions-oceania.json","./regions-other.json","./trips-model.js","./trip-store.js","./photos.js","./trip-ui.js","./trip-controller.js"];
+self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES.map(file=>new Request(file,{cache:"reload"})))).then(()=>self.skipWaiting())));
+self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>(key.startsWith("tabinokiroku-phase1-")||key.startsWith("tabinokiroku-phase2-")||key.startsWith("tabinokiroku-phase3-"))&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",event=>{
  const url=new URL(event.request.url);
  if(event.request.method!=="GET"||url.origin!==self.location.origin||!url.href.startsWith(self.registration.scope))return;
