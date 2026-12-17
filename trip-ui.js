@@ -62,7 +62,7 @@ export function tripEditor(state,index){
  const today=localToday(),exact=t.precision==="day",month=t.precision==="month",year=t.precision==="year";
  const dayInfo=tripDays(t);
  return `${title(t.revision?"旅行を編集":"旅行を登録","旅行の情報と、残しておきたい思い出をまとめる。",btn("旅行一覧","trip-list","chevron"))}
- <form id="trip-form" class="trip-form"><div class="trip-edit-layout"><div class="trip-edit-column">
+ <form id="trip-form" class="trip-form">${!t.revision&&t.id.startsWith("plan-")?'<div class="trip-draft-banner"><span>旅行予定からの下書きです。実際の日付・訪問地域・思い出・費用を確認して保存すると旅行完了になります。</span></div>':""}<div class="trip-edit-layout"><div class="trip-edit-column">
  ${panel("旅行情報",`${field("旅行名","title",t.title,{required:true,maxlength:160,placeholder:"例：ハワイ旅行"})}<div class="trip-field-grid">${select("日付の精度","precision",t.precision,precisionOptions)}${select("旅行の種類","type",t.type,types)}</div>
  ${exact?`<div class="trip-field-grid">${field("開始日","start",t.start,{type:"date",required:true,max:today,min:"1900-01-01"})}${field("終了日","end",t.end,{type:"date",max:today,min:"1900-01-01"})}</div><p id="trip-duration" class="muted">${dayInfo===null?"日付を入力してください。":dayInfo+"日間 · "+(dayInfo-1)+"泊（期間からの計算）"}</p>`:month?field("旅行した年月","start",t.start,{type:"month",required:true,max:today.slice(0,7),min:"1900-01"}):year?field("旅行した年","start",t.start,{type:"number",required:true,min:1900,max:today.slice(0,4),step:1}):'<p class="muted">旅行日が不明でも記録できます。日数は集計されません。</p>'}
  ${field("同行者","companions",t.companions,{maxlength:300,placeholder:"一人旅・家族・恋人など"})}${field("目的","purpose",t.purpose,{maxlength:300,placeholder:"観光、記念日、グルメなど"})}`)}

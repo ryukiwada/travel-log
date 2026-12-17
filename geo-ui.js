@@ -2,6 +2,7 @@ import {escapeHTML as esc,icon} from "./icons.js";
 import {direct,effective,visitId} from "./visits.js";
 import {statusColor} from "./globe.js";
 import {linkedTripList} from "./trip-ui.js";
+import {linkedPlanningList} from "./planning-ui.js";
 const nameFlag=c=>c.iso2&&/^[A-Z]{2}$/.test(c.iso2)?String.fromCodePoint(...c.iso2.split("").map(x=>x.charCodeAt(0)-65+0x1F1E6)):"🌐";
 const cstyle=(e,s)=>{const c=statusColor(e,s);return c?`--geo-dot:rgb(${c.map(Math.round).join(",")})`:""};
 const mark=(e,s)=>`<i class="geo-dot" style="${cstyle(e,s)}"></i>`;
@@ -42,8 +43,10 @@ function registration(country,region,entries,s,manual=entries){
  ${derived.tripCount?`<p class="geo-note">旅行記録 ${derived.tripCount}件から訪問済み。下のボタンは別管理の簡易訪問登録です。旅行を編集すると自動で反映されます。</p>`:!region&&agg.visited&&!e.visited?`<p class="geo-note">訪問済み地域からこの国は訪問済みとして集計されています。国の直接登録は不要です。</p>`:""}
  ${stateButtons(key,e)}
  <button class="button geo-new-trip" data-action="trip-new-place:${esc(key)}">${icon("luggage",17)} この地域の旅行を登録</button>
+ <div class="button-row"><button class="button" data-action="planning-new-place:wish:${esc(key)}">${icon("bookmark",17)} 行きたい場所に追加</button><button class="button" data-action="planning-new-place:plan:${esc(key)}">${icon("calendar",17)} 旅行予定を作成</button></div>
+ ${(derived.plan&&!e.plan||derived.wish&&!e.wish||!region&&(agg.plan&&!e.plan||agg.wish&&!e.wish))?"<p class='geo-note'>関連する旅行計画・行きたい場所からも地図マークが反映されています。</p>":""}
  ${e.visited?`<div class="geo-visit-fields"><label>訪問回数（任意）<input data-visit-field="count" data-key="${esc(key)}" type="number" inputmode="numeric" min="1" max="100000" placeholder="不明" value="${e.count??""}"></label><label>訪問日（任意）<input data-visit-field="date" data-key="${esc(key)}" type="date" max="${today}" value="${esc(e.date)}"></label></div>`:""}
- ${e.plan||e.wish?"<p class='geo-note'>地図のマークのみ。正式な旅行予定・行きたい場所の詳細はPhase 4。</p>":""}</div>`;
+ ${e.plan||e.wish?"<p class='geo-note'>地図のマークのみ。簡易マークは旅行予定・行きたい場所とは別管理です。</p>":""}</div>`;
 }
 function worldCard(s,g){
  const err=g.error;
@@ -66,6 +69,7 @@ export function geographyCard(s,g){
  ${c.regions.length?'<p class="geo-note">国を訪問済みにしても、各地域は未訪問のままです。</p>':"<p class='geo-note'>この国・地域は行政区分データがないため、国単位で登録できます。</p>"}
  ${registration(c,r,entries,s,g.manualEntries||entries)}
  ${g.tripState?linkedTripList(g.tripState,visitId(c.id,r?.id||"")):""}
+ ${linkedPlanningList(g.planningState,g.tripState?.items||[],visitId(c.id,r?.id||""))}
  ${r?`<button class="text-button" data-action="geo-country-select">${icon("globe",16)} 国単位の登録に切り替える</button>`:""}
  ${c.regions.length?`<div class="geo-region-list"><div class="section-head"><h3>${c.id==="JPN"?"都道府県":c.id==="USA"?"州・ワシントンD.C.":"地域"}一覧</h3><span class="pill">${visited} 訪問済み</span></div>
  <div class="geo-local-filter"><input id="region-search" type="search" placeholder="地域名で絞り込み" aria-label="地域名で絞り込み"><select id="region-filter" aria-label="地域の訪問状況で絞り込み">${[["all","すべて"],["visited","訪問済み"],["unvisited","未訪問"],["wish","行きたい"],["plan","予定"]].map(([v,l])=>`<option value="${v}" ${g.filter===v?"selected":""}>${l}</option>`).join("")}</select></div>

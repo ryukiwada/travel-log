@@ -55,6 +55,13 @@ export function createTripController({render,toast,modal,downloadJSON,getIndex,o
   const run=()=>{clearDraft();if(route==="new"){setDraft(emptyTrip());preselect(initialPlace);}else{const t=byId(id);if(!t){toast("旅行が見つかりません。");return;}setDraft(t);}routeTo(route,id);};
   if(state.draft&&state.dirty)modal("未保存の変更があります","別の旅行を開くと、編集中の内容は破棄されます。",run,"破棄して開く");else run();
  }
+ function beginFromPlan(d){
+  if(state.busy||state.loading||state.error){toast("旅行記録の読み込み完了後に操作してください。");return;}
+  const existing=state.items.find(x=>x.id===d.id);if(existing){if(existing.deletedAt)toast("移行済みの記録は削除されています。");else routeTo("detail",existing.id);return;}
+  if(state.draft?.id===d.id){routeTo("new");return;}
+  const run=()=>{setDraft(d);state.dirty=true;routeTo("new");};
+  if(state.draft&&state.dirty)modal("未保存の旅行があります","編集中の旅行の変更を破棄して、予定から下書きを作成しますか？",run,"破棄して開く");else run();
+ }
  function refreshPicker(){const el=document.getElementById("trip-picker-results");if(el){el.hidden=!state.pickerOpen;el.innerHTML=state.pickerOpen?pickerResults(getIndex(),state):"";}}
  function refreshList(){const el=document.getElementById("trip-list-results");if(el)el.innerHTML=tripListResults(state);}
  function addPlace(key){
@@ -182,5 +189,5 @@ export function createTripController({render,toast,modal,downloadJSON,getIndex,o
   if(d&&t.dataset.tripTransport){const v=t.dataset.tripTransport;d.transports=t.checked?[...new Set([...d.transports,v])]:d.transports.filter(x=>x!==v);dirty();return true;}
   return input(t);
  }
- return {state,load,syncRoute,action,input,change,save,clearUrls};
+ return {state,load,syncRoute,action,input,change,save,clearUrls,beginFromPlan};
 }

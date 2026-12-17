@@ -5,6 +5,8 @@ import {geographyCard} from "./geo-ui.js";
 import {visitSummary} from "./visits.js";
 import {tripSummary,liveTrips} from "./trips-model.js";
 import {tripCards,tripContent} from "./trip-ui.js";
+import {planningContent,planningHome} from "./planning-ui.js";
+import {liveEntries} from "./planning-model.js";
 
 const navItems=[["globe","globe","地球儀"],["trips","luggage","旅行"],["add","plus","登録"],["records","chart","記録"],["settings","settings","設定"]];
 export function nav(active){return navItems.map(([id,ic,label])=>`<button class="nav-item ${active===id?"active":""} ${id==="add"?"nav-add":""}" data-nav="${id}" ${active===id?'aria-current="page"':""}>${icon(ic,22)}<span>${label}</span></button>`).join("");}
@@ -31,7 +33,7 @@ export function home(s,g,t){
  ${s.showCollection?section("旅人の称号",`<div class="rank-card"><div class="rank-emblem">${icon("trophy",32)}</div><div><strong>${s.demo?"日本探検家":"旅のはじまり"}</strong><p>${s.demo?"Lv. 5 · サンプル":"実績・称号・レベルは Phase 5"}</p></div></div>`,"rank-panel"):""}
  </div></div>
  <div class="below-grid">${section("最近の旅行",t.loading?'<p class="muted">旅行を読み込み中…</p>':t.error?'<p class="trip-error">'+esc(t.error)+'</p>':d.memories.length?tripCards(d.memories.slice(0,3),t.urlFor,true):empty("luggage","まだ旅行記録がありません","訪れた地域や写真、思い出を残す。","trip-new","旅行を登録"))}
- ${section("次の旅行",d.plans.length?rows(d.plans):empty("calendar","次の行き先はどこへ？","旅行の計画・準備リストは Phase 4 から。","go:trips:plans","旅行予定へ"))}</div>`;
+ ${section("次の旅行",planningHome(g.planningState,t.items))}</div>`;
 }
 export function trips(s,sub,g,t){
  if(sub==="memories"){
@@ -39,19 +41,17 @@ export function trips(s,sub,g,t){
   return title("旅行","これまでの思い出と、これからの行き先。")+tabs([["memories","思い出"],["plans","旅行予定"],["wishes","行きたい場所"]],sub,"trips")+(t.draft&&t.dirty?'<div class="trip-draft-banner"><span>未保存の旅行があります。</span>'+button("編集を再開","trip-resume","luggage")+'</div>':"")+tripContent(t,g.index)+(s.demo&&!liveTrips(t.items).length?section("サンプル（保存されません）",rows(stats(true).memories),"trip-samples"):"");
  }
  
- const d=stats(s.demo), groups=[["memories","思い出"],["plans","旅行予定"],["wishes","行きたい場所"]];
- const v={memories:{ic:"luggage",t:"まだ旅行記録がありません",d:"旅行名・訪問地域・代表写真・感想をまとめる画面です。",p:3,action:"旅行記録を登録"},plans:{ic:"calendar",t:"旅行予定はありません",d:"日程・予算・旅程・準備チェックリストを管理します。",p:4,action:"旅行予定を登録"},wishes:{ic:"bookmark",t:"行きたい場所はありません",d:"いつか訪れたい地域や観光スポットを記録します。",p:4,action:"行きたい場所を登録"}}[sub];
- return `${title("旅行","これまでの思い出と、これからの行き先。")} ${tabs(groups,sub,"trips")}
- <section class="panel content-panel"><div class="section-head"><h2>${groups.find(x=>x[0]===sub)[1]}</h2>${pill(d[sub].length+" 件")}</div>
- ${d[sub].length?rows(d[sub]):empty(v.ic,v.t,v.d,"feature:"+v.p+":"+v.action,v.action)}<p class="phase-note">${icon("info",16)} ${sub==="memories"?"旅行登録・写真":"旅行計画"}は Phase ${v.p} で実装予定です。</p></section>`;
+ const p=g.planningState,kind=sub==="wishes"?"wish":"plan",groups=[["memories","思い出"],["plans","旅行予定"],["wishes","行きたい場所"]];
+ if(p?.route!=="list")return planningContent(kind,p,g.index,t.items);
+ return title("旅行","これまでの思い出と、これからの行き先。")+tabs(groups,sub,"trips")+planningContent(kind,p,g.index,t.items)+(s.demo&&!liveEntries(p?.items||[]).some(x=>x.kind===kind)?section("サンプル（保存されません）",rows(stats(true)[sub]),"trip-samples"):"");
 }
 export function add(){
  return `${title("新しく登録","残したい旅の記録を選択。")}<section class="panel register-panel">
  <button class="feature" data-action="geo-register"><span class="feature-icon">${icon("map",24)}</span><span><strong>訪問地域の簡易登録</strong><small>国・州・都道府県を選択して登録する</small></span><span class="feature-tail">${icon("chevron",16)}</span></button>
  <button class="feature" data-action="trip-new"><span class="feature-icon">${icon("luggage",24)}</span><span><strong>旅行記録</strong><small>日程・訪問地域・同行者・写真・感想を残す</small></span><span class="feature-tail">${icon("chevron",16)}</span></button>
- ${upcoming("旅行予定",4,"calendar","次の旅行の日程や旅程を計画する")}
- ${upcoming("行きたい場所",4,"bookmark","いつか行きたい場所をリストにする")}
- </section><p class="phase-note">${icon("info",16)} 旅行記録と簡易訪問登録が利用できます。旅行予定・行きたい場所の詳細はPhase 4から。</p>`;
+ <button class="feature" data-action="planning-new:plan"><span class="feature-icon">${icon("calendar",24)}</span><span><strong>旅行予定</strong><small>日程・予約・予算・準備を計画する</small></span><span class="feature-tail">${icon("chevron",16)}</span></button>
+ <button class="feature" data-action="planning-new:wish"><span class="feature-icon">${icon("bookmark",24)}</span><span><strong>行きたい場所</strong><small>いつか行きたい場所をリストにする</small></span><span class="feature-tail">${icon("chevron",16)}</span></button>
+ </section>`;
 }
 export function records(s,sub,g,t){
  const d={...stats(s.demo),...tripSummary(t.items),...visitSummary(g.index,g.entries)},items=[["stats","統計"]];
@@ -70,7 +70,7 @@ const colorOptions=["#55d6a0","#26a875","#16845d","#52785c","#3484d9","#e98a38",
 const swatches=(s)=>`<div class="swatches">${[...new Set([DESIGN[s.design].accent,...colorOptions])].map(c=>`<button class="swatch ${s.accents[s.design]===c?"selected":""}" style="--swatch:${c}" aria-label="カラー ${c}" aria-pressed="${s.accents[s.design]===c}" data-action="accent:${c}">${s.accents[s.design]===c?icon("check",17):""}</button>`).join("")}<label class="color-custom"><input type="color" data-color="accent" value="${s.accents[s.design]}" aria-label="自由なテーマカラーを選ぶ"><span>自由設定</span></label></div>`;
 const toggle=(label,desc,key,value)=>`<label class="setting-row"><span><strong>${label}</strong><small>${desc}</small></span><input type="checkbox" class="toggle" data-toggle="${key}" ${value?"checked":""}></label>`;
 const designCards=(s)=>`<div class="design-grid">${Object.entries(DESIGN).map(([key,o])=>`<button class="design-card ${s.design===key?"selected":""}" data-action="design:${key}" aria-pressed="${s.design===key}"><div class="mini-theme mini-${key}"><div class="mini-line"></div><div class="mini-globe"></div><div class="mini-cards"><i></i><i></i><i></i></div></div><div class="design-label"><span><strong>${key} · ${o.name}</strong><small>${o.description}</small></span><span class="design-check">${s.design===key?icon("check",16):""}</span></div></button>`).join("")}</div>`;
-export function settings(s,persisted,t){
+export function settings(s,persisted,t,p){
  return `${title("設定","自分らしい旅の記録に。")}
  <div class="settings-grid">
  <section class="panel settings-panel wide"><div class="section-head"><h2>${icon("palette")} 外観・デザイン</h2>${pill(persisted?"端末内":"保存不可")}</div>
@@ -99,15 +99,17 @@ export function settings(s,persisted,t){
  <div class="button-row">${button("訪問地域を書き出す","export-visits","download")}${button("訪問地域を読み込む","import-visits","upload")}</div><input type="file" id="import-visits-file" accept=".json,application/json" hidden>
  <div class="setting-row"><span><strong>旅行記録・圧縮写真</strong><small>${t.loading?"読み込み中…":t.error?esc(t.error):liveTrips(t.items).length+" 件 · IndexedDBに保存"}</small></span>${pill(t.error?"要確認":"端末内")}</div>
  <div class="button-row">${button("旅行を書き出す","trip-export","download")}${button("旅行を読み込む","trip-import","upload")}</div><input type="file" id="import-trips-file" accept=".json,application/json" hidden>
- <p class="muted small">設定、簡易訪問地域、旅行記録は別々のバックアップです。旅行のJSONには圧縮写真が含まれます。機種変更やブラウザデータ削除に備え、定期的に書き出してください。</p></section>
- <section class="panel settings-panel"><h2>${icon("info")} アプリ情報</h2><div class="setting-row"><span><strong>旅の記録</strong><small>Ver.1.0開発版 · Phase 3</small></span>${pill("ローカル版")}</div>
+ <div class="setting-row"><span><strong>行きたい場所・旅行予定</strong><small>${p?.loading?"読み込み中…":p?.error?esc(p.error):liveEntries(p?.items||[]).length+" 件 · IndexedDBに保存"}</small></span>${pill(p?.error?"要確認":"端末内")}</div>
+ <div class="button-row">${button("旅行計画を書き出す","planning-export","download")}${button("旅行計画を読み込む","planning-import","upload")}</div><input type="file" id="import-planning-file" accept=".json,application/json" hidden>
+ <p class="muted small">設定、簡易訪問地域、旅行記録、旅行計画は別々のバックアップです。旅行計画のバックアップには予約番号などが含まれるので保管場所に注意してください。旅行のJSONには圧縮写真が含まれます。機種変更やブラウザデータ削除に備え、定期的に書き出してください。</p></section>
+ <section class="panel settings-panel"><h2>${icon("info")} アプリ情報</h2><div class="setting-row"><span><strong>旅の記録</strong><small>Ver.1.0開発版 · Phase 4</small></span>${pill("ローカル版")}</div>
  <p class="muted small">PWA対応。ブラウザの共有メニューからホーム画面に追加できます。</p><button class="text-button" data-action="reset-settings">${icon("reset",16)} すべての設定を初期化</button></section>
  </div>`;
 }
 export function layout(s,active,sub,persisted,g,t={items:[],loading:false,error:"",route:"list",filters:{query:"",year:"",tag:"",place:"",order:"recent"},urlFor:()=>""}){
- const body={globe:()=>home(s,g,t),trips:()=>trips(s,sub.trips,g,t),add,records:()=>records(s,sub.records,g,t),settings:()=>settings(s,persisted,t)}[active]();
+ const body={globe:()=>home(s,g,t),trips:()=>trips(s,sub.trips,g,t),add,records:()=>records(s,sub.records,g,t),settings:()=>settings(s,persisted,t,g.planningState)}[active]();
  return `<div class="shell"><aside class="sidebar"><a class="brand" href="#globe"><img src="./icon-192.png" alt=""><span><strong>旅の記録</strong><small>TRAVEL LOG</small></span></a><nav aria-label="メインメニュー">${nav(active)}</nav><div class="sidebar-foot"><div class="profile-circle">${icon("person",20)}</div><div><strong>${esc(s.nickname)||"マイプロフィール"}</strong><small>${persisted?"端末内保存":"保存不可"}</small></div></div></aside>
  <div class="workspace"><header class="topbar"><a class="mobile-brand" href="#globe"><img src="./icon-192.png" alt="">旅の記録</a><div class="breadcrumb"><span>旅の記録</span>${icon("chevron",14)}<strong>${navItems.find(x=>x[0]===active)[2]}</strong></div><div class="top-status">${s.demo?'<span class="demo-dot">サンプル表示中</span>':""}<button class="sync-status" data-action="go:settings" title="クラウドは未接続">${icon("local",17)}<span>${persisted?"端末内保存":"保存不可"}</span></button></div></header>
- <main id="main" tabindex="-1">${body}</main><footer class="footer">旅の記録 · Phase 3 <span>Ver.1.0 開発版</span></footer></div>
+ <main id="main" tabindex="-1">${body}</main><footer class="footer">旅の記録 · Phase 4 <span>Ver.1.0 開発版</span></footer></div>
  <nav class="bottom-nav" aria-label="メインメニュー（モバイル）">${nav(active)}</nav></div>`;
 }

@@ -1,4 +1,5 @@
 const paths={
+ edit:'<path d="m15 5 4 4M4 20l4-1 13-13-4-4L4 15Z"/>',
  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 4 6 4 9s-1 6-4 9c-3-3-4-6-4-9s1-6 4-9Z"/>',
  luggage:'<rect x="4" y="7" width="16" height="14" rx="3"/><path d="M9 7V4h6v3M8 10v8m8-8v8M8 21v1m8-1v1"/>',
  plus:'<path d="M12 5v14M5 12h14"/>',

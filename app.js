@@ -9,6 +9,8 @@ import {VisitRepository,VISIT_KEY,visitId,direct,importVisits,exportVisits} from
 import {searchResults,regionRows} from "./geo-ui.js";
 import {deriveVisitEntries} from "./trips-model.js";
 import {createTripController} from "./trip-controller.js";
+import {createPlanningController} from "./planning-controller.js";
+import {derivePlanningEntries} from "./planning-model.js";
 
 const storage={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)};
 const repository=new SettingsRepository(storage);
@@ -20,10 +22,11 @@ let toastTimer,confirmAction=null;
 const root=document.documentElement,app=document.getElementById("app"),dialog=document.getElementById("notice");
 const navs=["globe","trips","add","records","settings"];
 const trip=createTripController({render,toast,modal,downloadJSON,getIndex:()=>geo.index,openGeo});
+const planning=createPlanningController({render,toast,modal,downloadJSON,getIndex:()=>geo.index,openGeo,trip});
 const subtabs={trips:["memories","plans","wishes"],records:["stats","achievements","goals","recap"]};
 function toast(message){const t=document.getElementById("toast");t.textContent=message;t.classList.add("visible");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("visible"),2800);}
 function parseHash(){
- const [route,tab,region]=location.hash.slice(1).split("/");
+ const [route,tab,region,recordId]=location.hash.slice(1).split("/");
  active=navs.includes(route)?route:"globe";
  if(active==="globe"){
   const next=tab&&/^[A-Z0-9]{3}$/.test(tab)?tab:"";
@@ -33,7 +36,7 @@ function parseHash(){
  if(subtabs[active] && subtabs[active].includes(tab))sub[active]=tab;
  if(active==="trips"){
   if(["new","edit","detail"].includes(tab)){sub.trips="memories";trip.syncRoute(tab,region||"");}
-  else trip.syncRoute("list");
+  else {trip.syncRoute("list");if(["plans","wishes"].includes(sub.trips)){planning.syncRoute(sub.trips==="wishes"?"wish":"plan",["plans","wishes"].includes(tab)?region||"list":"list",recordId||"");sub.trips=planning.state.kind==="wish"?"wishes":"plans";}}
  }
  if(!settings.showCollection&&["achievements","goals"].includes(sub.records))sub.records="stats";
 }
@@ -63,8 +66,8 @@ function render(resetScroll=false){
  applyTheme();
  if(!settings.showCollection&&["achievements","goals"].includes(sub.records))sub.records="stats";
  trip.clearUrls();
- geo.manualEntries=visits.entries;geo.entries=deriveVisitEntries(visits.entries,trip.state.items);geo.tripState=trip.state;
- app.innerHTML=layout(settings,active,sub,repository.persisted&&visits.persisted&&!trip.state.error,geo,trip.state);
+ geo.manualEntries=visits.entries;geo.entries=derivePlanningEntries(deriveVisitEntries(visits.entries,trip.state.items),planning.state.items,trip.state.items);geo.tripState=trip.state;geo.planningState=planning.state;
+ app.innerHTML=layout(settings,active,sub,repository.persisted&&visits.persisted&&!trip.state.error&&!planning.state.error,geo,trip.state);
  const canvas=document.getElementById("globe-canvas")||document.getElementById("region-canvas"),country=geo.index?.byId.get(geo.country);
  const msg=document.getElementById("geo-map-message");
  const ops={
@@ -149,7 +152,7 @@ app.addEventListener("click",e=>{
  if(b.dataset.sub){const [route,tab]=b.dataset.sub.split(":");navigate(route,tab);return;}
  const a=b.dataset.action;if(!a)return;
  const [type,v,...rest]=a.split(":");
- if(trip.action(type,v))return;
+ if(trip.action(type,v)||planning.action(type,v,rest))return;
  switch(type){
  case "go":navigate(v,rest[0]);break;
  case "design":update(s=>s.design=v,DESIGN[v].name+"に切り替えました");break;
@@ -173,7 +176,7 @@ app.addEventListener("click",e=>{
  case "export-visits":downloadJSON(exportVisits(visits.entries),"tabinokiroku-visits.json");break;
  case "import-visits":document.getElementById("import-visits-file")?.click();break;
  case "reset-globe":globe?.reset();break;
- case "feature":modal(rest.join(":"),`この機能は Phase ${v} で実装予定です。現在は Phase 3 です。旅行の思い出・簡易訪問地域の登録が利用できます。`);break;
+ case "feature":modal(rest.join(":"),`この機能は Phase ${v} で実装予定です。現在は Phase 4 です。旅行の思い出・旅行予定・行きたい場所の登録が利用できます。`);break;
  case "export-settings":{
    const url=URL.createObjectURL(new Blob([JSON.stringify(exportSettings(settings),null,2)],{type:"application/json"}));
    const a=document.createElement("a");a.href=url;a.download="tabinokiroku-settings.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);toast("設定バックアップのダウンロードを開始しました");break;}
@@ -183,7 +186,7 @@ app.addEventListener("click",e=>{
 });
 app.addEventListener("change",async e=>{
  const t=e.target;
- if(trip.change(t))return;
+ if(trip.change(t)||planning.change(t))return;
  if(t.id==="region-filter"){geo.filter=t.value;refreshRegionRows();return;}
  if(t.dataset.visitField&&validVisitKey(t.dataset.key)){
   const key=t.dataset.key,field=t.dataset.visitField,value=t.value;
@@ -205,7 +208,7 @@ app.addEventListener("change",async e=>{
  }
 });
 app.addEventListener("input",e=>{
- if(trip.input(e.target))return;
+ if(trip.input(e.target)||planning.input(e.target))return;
  if(e.target.id==="geo-search"){geo.query=e.target.value;geo.browse=false;updateSearch();return;}
  if(e.target.id==="region-search"){geo.regionQuery=e.target.value;refreshRegionRows();return;}
  if(e.target.dataset.field==="nickname"){
@@ -216,7 +219,7 @@ app.addEventListener("input",e=>{
  }
 });
 window.addEventListener("hashchange",()=>{parseHash();render(true);});
-app.addEventListener("submit",e=>{if(e.target.id==="trip-form"){e.preventDefault();trip.save();}});
-parseHash();render();ensureIndex();trip.load();
+app.addEventListener("submit",e=>{if(e.target.id==="trip-form"){e.preventDefault();trip.save();}else if(e.target.id==="planning-form"){e.preventDefault();planning.save();}});
+parseHash();render();ensureIndex();trip.load();planning.load();
 window.addEventListener("storage",e=>{if(e.key===VISIT_KEY&&visits.persisted){visits.load();render(false);}});
 if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("PWA offline cache unavailable:",error));

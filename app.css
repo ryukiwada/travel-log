@@ -258,3 +258,53 @@ select,.text-input{border:1px solid var(--line);border-radius:9px;background:var
 @media(max-width:370px){.trip-photo-edit-grid{grid-template-columns:1fr}.trip-card-grid{grid-template-columns:1fr}.trip-filters select{font-size:11px}.trip-picker-row{gap:4px}}
 
 .geo-new-trip{margin-top:9px;width:100%;justify-content:center;color:var(--accent)}
+
+/* Phase 4: planning and wish list, all three themes share the existing tokens. */
+#planning-form{display:grid;gap:16px}
+.plan-cards{display:grid;gap:10px;margin-top:8px}
+.plan-card{width:100%;min-width:0;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:start;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:14px;color:var(--text)}
+.plan-card:hover{border-color:var(--accent)}
+.plan-card-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:color-mix(in srgb,#448bd8 16%,var(--surface));color:#448bd8}
+.plan-card-icon.wish{background:color-mix(in srgb,#d6ac54 17%,var(--surface));color:#b28728}
+.plan-card-content,.plan-card-tail{display:flex;flex-direction:column;gap:6px;min-width:0}
+.plan-card-content strong{font-size:16px;overflow-wrap:anywhere}.plan-card-content small{color:var(--muted);overflow-wrap:anywhere}
+.plan-card-tail{align-items:flex-end;font-size:12px}
+.plan-status{font-weight:700;white-space:nowrap}
+.plan-active,.plan-planned{background:color-mix(in srgb,#448bd8 14%,var(--surface));color:var(--text)}
+.plan-wish{background:color-mix(in srgb,#d6ac54 22%,var(--surface));color:var(--text)}
+.plan-completed{background:color-mix(in srgb,var(--accent) 15%,var(--surface));color:var(--accent)}
+.plan-postponed,.plan-cancelled{color:var(--muted)}
+.plan-countdown{font-size:13px;color:var(--accent);font-weight:700;overflow-wrap:anywhere}
+.plan-filters{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.plan-filters input,.plan-filters select{width:100%;min-width:0;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px}
+.plan-list-head{margin-top:10px;color:var(--muted)}
+.trip-place-chips,.plan-transport{display:flex;flex-wrap:wrap;gap:8px}
+.trip-place-chips button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.trip-picker{display:grid;gap:8px}.trip-picker .button{justify-self:start}
+.plan-editor-rows:empty{display:none}.plan-editor-rows{display:grid;gap:10px}
+#planning-form .trip-panel>.button{justify-self:start}
+.plan-pairs{margin:0;display:grid;gap:8px}
+.plan-pairs>div{display:grid;grid-template-columns:minmax(80px,1fr) minmax(0,2fr);gap:14px;border-bottom:1px solid var(--line);padding:7px 0;align-items:start}
+.plan-pairs dt{font-size:12px;color:var(--muted)}.plan-pairs dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.plan-note{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.plan-url{overflow-wrap:anywhere}
+.plan-day{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.plan-day h3{font-size:15px;margin:0;color:var(--accent)}
+.plan-agenda{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.plan-agenda strong{overflow-wrap:anywhere}.plan-agenda p{margin:4px 0 0}.plan-time{font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.plan-detail-row{display:grid;gap:10px;border-bottom:1px solid var(--line);padding:12px 0}
+.plan-money-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.plan-money-grid>div{border:1px solid var(--line);border-radius:12px;padding:12px 8px;display:grid;gap:8px;overflow-wrap:anywhere}
+.plan-money-grid small{color:var(--muted);font-size:11px}.plan-money-grid strong{font-size:clamp(13px,3vw,20px);font-variant-numeric:tabular-nums}
+.plan-over{color:#e56b69}
+.plan-budget-list>div{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:10px 0}.plan-budget-list>div span{display:grid;gap:4px;overflow-wrap:anywhere}.plan-budget-list small{color:var(--muted)}
+.plan-checklist{display:grid;gap:5px}.plan-checklist h3{font-size:13px;color:var(--muted);margin:12px 0 5px}
+.plan-check-item,.plan-check-label{display:flex;align-items:center;gap:9px;padding:9px;min-height:42px;overflow-wrap:anywhere;cursor:pointer}
+.plan-check-item{background:var(--surface);border:1px solid var(--line);border-radius:10px}.plan-check-item.done span{text-decoration:line-through;color:var(--muted)}
+.plan-check-item input,.plan-check-label input{accent-color:var(--accent);width:18px;height:18px;flex:none}
+.plan-delete{color:#e56b69}
+.geo-linked-trips .plan-card{padding:9px;grid-template-columns:32px minmax(0,1fr) auto;gap:8px}.geo-linked-trips .plan-card-icon{width:32px;height:32px}.geo-linked-trips .plan-card-content strong{font-size:14px}
+@media(max-width:480px){.plan-card{padding:10px;gap:8px;grid-template-columns:36px minmax(0,1fr) auto}.plan-card-icon{width:36px;height:36px}.plan-card-tail .trip-chip{font-size:10px;padding:4px 6px}.plan-card-content strong{font-size:14px}.plan-money-grid>div{padding:8px 5px}.plan-card-tail>svg{display:none}.plan-agenda{grid-template-columns:64px minmax(0,1fr)}}
+.planning-detail>.panel+.panel{margin-top:14px}
+.planning-detail>.page-title{margin-bottom:16px}
+.planning-detail .plan-day h3 span{margin-left:6px;font-weight:400}
