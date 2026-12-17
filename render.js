@@ -1,6 +1,8 @@
 import {icon,escapeHTML as esc} from "./icons.js";
 import {DESIGN} from "./settings.js";
 import {stats} from "./demo.js";
+import {geographyCard} from "./geo-ui.js";
+import {visitSummary} from "./visits.js";
 
 const navItems=[["globe","globe","地球儀"],["trips","luggage","旅行"],["add","plus","登録"],["records","chart","記録"],["settings","settings","設定"]];
 export function nav(active){return navItems.map(([id,ic,label])=>`<button class="nav-item ${active===id?"active":""} ${id==="add"?"nav-add":""}" data-nav="${id}" ${active===id?'aria-current="page"':""}>${icon(ic,22)}<span>${label}</span></button>`).join("");}
@@ -14,19 +16,16 @@ const upcoming=(title,phase,ic,desc)=>`<button class="feature" data-action="feat
 const rows=(arr)=>arr.map(x=>`<article class="sample-trip"><div class="trip-art ${x.style}">${icon(x.style==="city"?"calendar":"map",25)}</div><div><strong>${esc(x.title)}</strong><p>${esc(x.date)}</p><small>${esc(x.region)}</small></div>${pill("サンプル")}</article>`).join("");
 const tabs=(items,active,key)=>`<div class="tabs" role="group" aria-label="表示切り替え">${items.map(([v,l])=>`<button aria-pressed="${v===active}" class="${v===active?"active":""}" data-sub="${key}:${v}">${l}</button>`).join("")}</div>`;
 const title=(h,lead,extra="")=>`<div class="page-title"><div><h1>${h}</h1><p>${lead}</p></div>${extra}</div>`;
-export function home(s){
- const d=stats(s.demo);
+export function home(s,g){
+ const d={...stats(s.demo),...visitSummary(g.index,g.entries)};
  return `${title("自分だけの世界","旅するたびに、世界が広がっていく。",'<button class="button subtle" data-action="go:settings">'+icon("palette",18)+'外観設定</button>')}
  <div class="home-grid"><section class="globe-panel panel">
-  <div class="globe-head"><div><h2>マイ地球儀</h2><p>概略プレビュー · 正式な国境地図は Phase 2</p></div>${pill("地球儀", "accent-pill")}</div>
-  <div class="globe-stage"><div class="orbit orbit-1"></div><div class="orbit orbit-2"></div><div class="globe-halo"></div><canvas id="globe-canvas" role="img" aria-label="ドラッグまたは矢印キーで回転できる概略地球儀。正式な国と地域の境界は未実装。" tabindex="0"></canvas><div class="globe-caption"><span class="compass-dot"></span> ドラッグして回転</div><button class="round-button" data-action="reset-globe" aria-label="地球儀を初期位置に戻す">${icon("reset",20)}</button></div>
-  <div class="globe-controls"><div class="segment"><button data-action="globe:collection" aria-pressed="${s.mapStyle==="collection"}">コレクション</button><button data-action="globe:real" aria-pressed="${s.mapStyle==="real"}">リアル風</button></div><button class="text-button" data-action="feature:2:国・地域の詳細地図">${icon("map",17)} 地域地図 ${icon("chevron",14)}</button></div>
-  <div class="legend">${[["visited","訪問済み"],["wish","行きたい"],["plan","旅行予定"]].map(([k,t])=>`<span><i style="--swatch:${s.mapColors[k]}"></i>${t}</span>`).join("")}<span><i class="unvisited"></i>未訪問</span></div>
+  ${geographyCard(s,g)}
  </section><div class="home-side"><section class="panel overview">
- <div class="section-head"><h2>旅のコレクション</h2>${pill(s.demo?"サンプル":"累計")}</div>
+ <div class="section-head"><h2>旅のコレクション</h2>${pill(s.demo?"旅行はサンプル":"累計")}</div>
  <div class="stats-grid">${stat("globe","訪問国",d.countries,"カ国")}${stat("map","都道府県",d.prefectures,"/ 47")}${stat("luggage","旅行回数",d.trips,"回")}${stat("calendar","旅行日数",d.days,"日")}</div>
  <div class="meters">${meter("世界制覇率",d.countries,195,"カ国")}${meter("日本全国制覇率",d.prefectures,47,"都道府県")}</div>
- <button class="text-button full" data-nav="records">すべての記録を見る ${icon("chevron",16)}</button></section>
+ <p class="muted small">195カ国基準 · その他の地域 ${d.territories} · 訪問行政区分 ${d.regions}</p><button class="text-button full" data-nav="records">すべての記録を見る ${icon("chevron",16)}</button></section>
  ${s.showCollection?section("旅人の称号",`<div class="rank-card"><div class="rank-emblem">${icon("trophy",32)}</div><div><strong>${s.demo?"日本探検家":"旅のはじまり"}</strong><p>${s.demo?"Lv. 5 · サンプル":"実績・称号・レベルは Phase 5"}</p></div></div>`,"rank-panel"):""}
  </div></div>
  <div class="below-grid">${section("最近の旅行",d.memories.length?rows(d.memories):empty("luggage","まだ旅行記録がありません","旅行記録の登録は Phase 3 から。","go:trips","旅行画面へ"))}
@@ -41,19 +40,19 @@ export function trips(s,sub){
 }
 export function add(){
  return `${title("新しく登録","残したい旅の記録を選択。")}<section class="panel register-panel">
- ${upcoming("訪問地域の簡易登録",2,"map","国・州・都道府県を地図から選ぶ")}
+ <button class="feature" data-action="geo-register"><span class="feature-icon">${icon("map",24)}</span><span><strong>訪問地域の簡易登録</strong><small>国・州・都道府県を選択して登録する</small></span><span class="feature-tail">${icon("chevron",16)}</span></button>
  ${upcoming("旅行記録",3,"luggage","日程・同行者・写真・感想を残す")}
  ${upcoming("旅行予定",4,"calendar","次の旅行の日程や旅程を計画する")}
  ${upcoming("行きたい場所",4,"bookmark","いつか行きたい場所をリストにする")}
- </section><p class="phase-note">${icon("info",16)} 登録機能は次のフェーズから順次追加します。</p>`;
+ </section><p class="phase-note">${icon("info",16)} 簡易訪問登録が利用できます。旅行記録・予定は次のフェーズで追加します。</p>`;
 }
-export function records(s,sub){
- const d=stats(s.demo),items=[["stats","統計"]];
+export function records(s,sub,g){
+ const d={...stats(s.demo),...visitSummary(g.index,g.entries)},items=[["stats","統計"]];
  if(s.showCollection)items.push(["achievements","実績・称号"],["goals","目標"]);
  items.push(["recap","年間振り返り"]);
  let body="";
  if(sub==="stats"){
- body=`<div class="stats-grid record-stats">${stat("globe","訪問国",d.countries,"カ国")}${stat("map","都道府県",d.prefectures,"/ 47")}${stat("luggage","旅行回数",d.trips,"回")}${stat("calendar","旅行日数",d.days,"日")}${stat("book","宿泊数",d.nights,"泊")}</div><div class="meters">${meter("世界制覇率",d.countries,195,"カ国")}${meter("日本全国制覇率",d.prefectures,47,"都道府県")}</div><p class="phase-note">詳細分析・地域別制覇率は Phase 5 で追加予定。</p>`;
+ body=`<div class="stats-grid record-stats">${stat("globe","訪問国",d.countries,"カ国")}${stat("map","都道府県",d.prefectures,"/ 47")}${stat("luggage","旅行回数",d.trips,"回")}${stat("calendar","旅行日数",d.days,"日")}${stat("book","宿泊数",d.nights,"泊")}</div><div class="meters">${meter("世界制覇率",d.countries,195,"カ国")}${meter("日本全国制覇率",d.prefectures,47,"都道府県")}</div><p class="phase-note">簡易訪問登録は旅行回数に加算しません。詳細分析は Phase 5 で追加予定。</p>`;
  }else if(sub==="achievements"){
  body=`<div class="rank-card"><div class="rank-emblem">${icon("trophy",34)}</div><div><strong>${s.demo?"日本探検家":"旅のはじまり"}</strong><p>${s.demo?"Lv. 5 · 1,200 XP（サンプル）":"称号・経験値は Phase 5 から"}</p></div></div><div class="badges">${[["flag","最初の一歩","旅行を1回"],["globe","世界への扉","初めての海外"],["map","日本探検家","10都道府県"],["trophy","全国制覇","47都道府県"],["compass","世界旅行者","10カ国"],["luggage","旅の達人","旅行100回"]].map(([ic,n,l],i)=>`<div class="achievement ${s.demo&&i<3?"earned":""}"><div class="achievement-mark">${icon(ic,28)}</div><strong>${n}</strong><small>${l}</small></div>`).join("")}</div>`;
  }else if(sub==="goals"){body=empty("target","自分だけの旅の目標","年間旅行回数・訪問地域数などの目標管理は Phase 5 で追加します。");}
@@ -73,9 +72,9 @@ export function settings(s,persisted){
  ${toggle("アニメーション","画面遷移・地球儀の自動回転", "animations",s.animations)}
  </section>
  <section class="panel settings-panel"><h2>${icon("globe")} 地球儀の表示</h2>
- <div class="setting-row"><span><strong>地球儀スタイル</strong><small>正式な衛星画像・国境は Phase 2</small></span><select data-select="mapStyle" aria-label="地球儀スタイル"><option value="collection" ${s.mapStyle==="collection"?"selected":""}>コレクション</option><option value="real" ${s.mapStyle==="real"?"selected":""}>リアル風</option></select></div>
- <div class="setting-row"><span><strong>訪問回数の色分け</strong><small>Phase 2で正式な地図に反映</small></span><select data-select="mapShade" aria-label="訪問回数の色分け"><option value="single" ${s.mapShade==="single"?"selected":""}>単色</option><option value="count" ${s.mapShade==="count"?"selected":""}>回数別</option></select></div>
- ${toggle("地球儀の自動回転","プレビューで動作（アニメーションON時）","autoRotate",s.autoRotate)}
+ <div class="setting-row"><span><strong>地球儀スタイル</strong><small>国境のあるコレクション・衛星画像のリアル表示</small></span><select data-select="mapStyle" aria-label="地球儀スタイル"><option value="collection" ${s.mapStyle==="collection"?"selected":""}>コレクション</option><option value="real" ${s.mapStyle==="real"?"selected":""}>リアル</option></select></div>
+ <div class="setting-row"><span><strong>訪問回数の色分け</strong><small>単色または登録した訪問回数の濃淡</small></span><select data-select="mapShade" aria-label="訪問回数の色分け"><option value="single" ${s.mapShade==="single"?"selected":""}>単色</option><option value="count" ${s.mapShade==="count"?"selected":""}>回数別</option></select></div>
+ ${toggle("地球儀の自動回転","アニメーションON時に自動回転","autoRotate",s.autoRotate)}
  ${[["visited","訪問済み"],["wish","行きたい場所"],["plan","旅行予定"]].map(([k,l])=>`<label class="setting-row color-row"><span><strong>${l}</strong><small>${s.mapColors[k].toUpperCase()}</small></span><input type="color" data-color="${k}" value="${s.mapColors[k]}" aria-label="${l}の地図色"></label>`).join("")}
  <button class="text-button" data-action="reset-map">${icon("reset",16)} 地図カラーを初期値に戻す</button></section>
  <section class="panel settings-panel"><h2>${icon("person")} プロフィール・表示</h2>
@@ -90,15 +89,16 @@ export function settings(s,persisted){
  <div class="setting-row"><span><strong>容量管理・ゴミ箱</strong><small>完全バックアップ・復元</small></span>${pill("Phase 6")}</div>
  <div class="button-row">${button("設定を書き出す","export-settings","download")}${button("設定を読み込む","import-settings","upload")}</div>
  <input type="file" id="import-file" accept=".json,application/json" hidden>
- <p class="muted small">今は外観などの設定のみバックアップできます。旅行データは未実装です。</p></section>
- <section class="panel settings-panel"><h2>${icon("info")} アプリ情報</h2><div class="setting-row"><span><strong>旅の記録</strong><small>Ver.1.0開発版 · Phase 1</small></span>${pill("ローカル版")}</div>
+ <div class="button-row">${button("訪問地域を書き出す","export-visits","download")}${button("訪問地域を読み込む","import-visits","upload")}</div><input type="file" id="import-visits-file" accept=".json,application/json" hidden>
+ <p class="muted small">外観設定と簡易訪問地域のバックアップは別々です。旅行記録はPhase 3から。</p></section>
+ <section class="panel settings-panel"><h2>${icon("info")} アプリ情報</h2><div class="setting-row"><span><strong>旅の記録</strong><small>Ver.1.0開発版 · Phase 2</small></span>${pill("ローカル版")}</div>
  <p class="muted small">PWA対応。ブラウザの共有メニューからホーム画面に追加できます。</p><button class="text-button" data-action="reset-settings">${icon("reset",16)} すべての設定を初期化</button></section>
  </div>`;
 }
-export function layout(s,active,sub,persisted){
- const body={globe:()=>home(s),trips:()=>trips(s,sub.trips),add,records:()=>records(s,sub.records),settings:()=>settings(s,persisted)}[active]();
+export function layout(s,active,sub,persisted,g){
+ const body={globe:()=>home(s,g),trips:()=>trips(s,sub.trips),add,records:()=>records(s,sub.records,g),settings:()=>settings(s,persisted)}[active]();
  return `<div class="shell"><aside class="sidebar"><a class="brand" href="#globe"><img src="./icon-192.png" alt=""><span><strong>旅の記録</strong><small>TRAVEL LOG</small></span></a><nav aria-label="メインメニュー">${nav(active)}</nav><div class="sidebar-foot"><div class="profile-circle">${icon("person",20)}</div><div><strong>${esc(s.nickname)||"マイプロフィール"}</strong><small>${persisted?"端末内保存":"保存不可"}</small></div></div></aside>
  <div class="workspace"><header class="topbar"><a class="mobile-brand" href="#globe"><img src="./icon-192.png" alt="">旅の記録</a><div class="breadcrumb"><span>旅の記録</span>${icon("chevron",14)}<strong>${navItems.find(x=>x[0]===active)[2]}</strong></div><div class="top-status">${s.demo?'<span class="demo-dot">サンプル表示中</span>':""}<button class="sync-status" data-action="go:settings" title="クラウドは未接続">${icon("local",17)}<span>${persisted?"端末内保存":"保存不可"}</span></button></div></header>
- <main id="main" tabindex="-1">${body}</main><footer class="footer">旅の記録 · Phase 1 <span>Ver.1.0 開発版</span></footer></div>
+ <main id="main" tabindex="-1">${body}</main><footer class="footer">旅の記録 · Phase 2 <span>Ver.1.0 開発版</span></footer></div>
  <nav class="bottom-nav" aria-label="メインメニュー（モバイル）">${nav(active)}</nav></div>`;
 }

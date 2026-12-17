@@ -1,78 +1,89 @@
-// A locally rendered, intentionally coarse globe illustration for Phase 1.
-// These simplified coastlines are NOT country-border data or navigation geometry.
-// Phase 2 replaces this with a licensed geographic dataset, real texture, and country picking.
-const shapes=[
-[[-168,65],[-160,71],[-143,70],[-130,58],[-125,50],[-125,40],[-117,31],[-107,24],[-99,19],[-92,18],[-88,21],[-82,25],[-80,31],[-75,36],[-66,45],[-61,51],[-72,55],[-78,62],[-95,69],[-116,71],[-135,68],[-148,61],[-158,59],[-168,65]],
-[[-85,10],[-82,8],[-78,9],[-76,4],[-79,-7],[-75,-16],[-70,-27],[-72,-38],[-67,-53],[-62,-55],[-55,-46],[-50,-30],[-42,-22],[-35,-7],[-47,1],[-58,7],[-70,12]],
-[[-55,60],[-44,61],[-35,68],[-21,75],[-28,82],[-48,84],[-63,78],[-68,68]],
-[[-11,36],[-10,43],[-6,49],[3,50],[7,54],[11,57],[11,64],[25,72],[41,68],[53,70],[70,72],[95,76],[111,74],[130,71],[160,68],[177,65],[171,58],[155,53],[142,48],[134,45],[127,38],[122,32],[121,23],[108,19],[106,10],[103,3],[100,8],[98,16],[91,22],[88,22],[83,15],[78,7],[73,12],[68,24],[60,25],[55,28],[50,30],[47,37],[40,42],[29,40],[20,38],[13,43],[6,43],[1,39]],
-[[-17,15],[-15,31],[-7,36],[9,37],[19,32],[31,31],[34,24],[41,12],[51,11],[44,1],[40,-11],[34,-22],[27,-34],[19,-35],[13,-26],[11,-15],[8,-4],[-1,4],[-11,5]],
-[[43,-12],[50,-15],[49,-25],[44,-26]],
-[[36,29],[43,31],[50,26],[57,25],[51,16],[45,12],[39,20]],
-[[113,-22],[116,-34],[129,-34],[139,-39],[151,-35],[153,-25],[145,-15],[137,-12],[130,-19],[120,-19]],
-[[166,-34],[178,-37],[176,-44],[168,-47],[166,-43]],
-[[130,31],[135,33],[141,39],[145,45],[142,45],[138,39],[135,36],[130,34]],
-[[95,5],[105,0],[106,-6],[103,-6],[98,-2]],[[108,7],[117,7],[119,0],[113,-4],[108,0]],[[106,-7],[114,-8],[121,-8],[117,-10],[108,-9]],[[129,-2],[141,-3],[151,-6],[147,-10],[140,-8],[132,-5]],[[120,18],[123,18],[124,10],[126,7],[121,8]],
-[[-8,50],[-6,54],[-3,58],[0,55],[1,51]], [[-10,52],[-8,55],[-6,53]], [[-25,64],[-18,66],[-14,64],[-20,63]],
-[[-178,-70],[-120,-72],[-65,-65],[-20,-70],[40,-69],[100,-65],[150,-68],[179,-70],[179,-90],[-178,-90]]
-];
-let texture;
-function getTexture(){
- if(texture)return texture;
- const c=document.createElement("canvas");c.width=720;c.height=360;
- const x=c.getContext("2d",{willReadFrequently:true});x.fillStyle="#000";x.fillRect(0,0,720,360);x.fillStyle="#fff";
- for(const p of shapes){x.beginPath();p.forEach(([lon,lat],i)=>{const a=(lon+180)*2,b=(90-lat)*2;i?x.lineTo(a,b):x.moveTo(a,b);});x.closePath();x.fill();}
- texture=x.getImageData(0,0,720,360).data;return texture;
+import {effective} from "./visits.js";
+import {loadPixels} from "./geodata.js";
+const RAD=Math.PI/180;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rgb=(v)=>[parseInt(v.slice(1,3),16),parseInt(v.slice(3,5),16),parseInt(v.slice(5,7),16)];
+const mix=(a,b,t)=>a.map((v,i)=>v*(1-t)+b[i]*t);
+export function statusColor(e,settings){
+ const v=e.visited?"visited":e.plan?"plan":e.wish?"wish":null;if(!v)return null;
+ const to=rgb(settings.mapColors[v]);
+ if(v==="visited"&&settings.mapShade==="count"){const n=e.count;const level=n===null?.38:n===1?.52:n<=3?.67:n<=9?.84:1;return mix([225,237,229],to,level);}
+ return to;
 }
-const rad=Math.PI/180;
-export function mountGlobe(canvas,settings){
- const ctx=canvas.getContext("2d",{alpha:true});const tex=getTexture();
- const size=440,r=209,c=size/2;
- canvas.width=size;canvas.height=size;
- let lon=139,lat=19,dirty=true,frame=0,last=0,drag=null,dead=false;
- const im=ctx.createImageData(size,size);
+export function invertSphere(px,py,lon,lat){
+ const q=px*px+py*py;if(q>1)return null;
+ const z=Math.sqrt(1-q),phi=lat*RAD,sin=Math.sin(phi),cos=Math.cos(phi);
+ const la=Math.asin(clamp(py*cos+z*sin,-1,1))/RAD;
+ const lo=lon+Math.atan2(px,z*cos-py*sin)/RAD;
+ return [((lo+180)%360+360)%360-180,la,z];
+}
+const maskAt=(m,lo,la)=>{const x=clamp(Math.round((lo+180)/360*(m.width-1)),0,m.width-1),y=clamp(Math.round((90-la)/180*(m.height-1)),0,m.height-1),i=(y*m.width+x)*4;return m.data[i]+256*m.data[i+1];};
+export function mountGlobe(canvas,settings,index,entries,options={}){
+ const ctx=canvas.getContext("2d",{alpha:true});if(!ctx)throw Error("Canvasが利用できません");
+ const size=480,c=size/2,base=226;canvas.width=size;canvas.height=size;
+ const im=ctx.createImageData(size,size);let mask,earth,dead=false,frame=0,timer=0,dirty=true,lon=139,lat=21,zoom=1;
+ if(options.camera){lon=options.camera.lon;lat=options.camera.lat;zoom=options.camera.zoom;}
+ const touches=new Map();let drag=null,pinch=null,hasMoved=false,start=null;
+ const theme=settings.design,collection=settings.mapStyle==="collection";
+ const ocean=theme==="C"?[143,164,155]:theme==="B"?[115,174,199]:[31,91,125];
+ const land=theme==="C"?[239,230,207]:[230,237,236];
+ const colors=new Array(300).fill(null);for(const country of index.countries) colors[country.mask]=statusColor(effective(entries,country.id),settings);
+ const reduce=typeof matchMedia==="function"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+ const auto=()=>settings.autoRotate&&settings.animations&&!reduce&&touches.size===0;
+ function state(){options.onCamera?.({lon,lat,zoom});options.onZoom?.(zoom);}
+ function setZoom(v){zoom=clamp(v,1,5);dirty=true;state();schedule();}
  function render(){
-   const p=im.data, phi=lat*rad, sin=Math.sin(phi),cos=Math.cos(phi),lam=lon*rad;
-   const collection=settings.mapStyle==="collection", theme=settings.design;
-   const ocean=theme==="C"?[143,164,155]:theme==="B"?[117,177,204]:[31,91,125];
-   const land=theme==="C"?[229,218,186]:theme==="B"?[242,244,239]:[195,214,215];
-   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-     const i=(y*size+x)*4,px=(x-c)/r,py=(c-y)/r,q=px*px+py*py;
-     if(q>1){p[i+3]=0;continue;}
-     const z=Math.sqrt(1-q);
-     const la=Math.asin(Math.max(-1,Math.min(1,py*cos+z*sin)));
-     const lo=lam+Math.atan2(px,z*cos-py*sin);
-     const ld=(((lo/rad+180)%360+360)%360)-180,ad=la/rad;
-     const tx=Math.max(0,Math.min(719,Math.floor((ld+180)*2))),ty=Math.max(0,Math.min(359,Math.floor((90-ad)*2)));
-     const coverage=tex[(ty*720+tx)*4]/255;
-     const grid=collection&&(Math.abs((ld+180)%30-15)>14.2||Math.abs((ad+90)%30-15)>14.2)?0.88:1;
-     const light=Math.max(.4,.74+.23*z-.20*px+.16*py);
-     const noise=collection?0:(Math.sin(ld*1.1+Math.sin(ad*.3)*5)*Math.sin(ad*.9)+Math.sin(ld*4+ad*2))*.035;
-     const realLand=[77+Math.abs(ad)*.8,114-Math.abs(ad)*.2,76+Math.abs(ad)*.7];
-     const realOcean=[20,65,105];
-     const l=collection?land:realLand,o=collection?ocean:realOcean;
-     const rim=Math.pow(1-z,6)*.15; const factor=light*grid*(1+noise);
-     for(let j=0;j<3;j++)p[i+j]=Math.round(Math.min(255,((o[j]*(1-coverage)+l[j]*coverage)*factor)+rim*(j===2?160:95)));
-     p[i+3]=Math.round(Math.min(1,(1-Math.sqrt(q))*r)*255);
+  if(!mask||dead)return;
+  const p=im.data,r=base*zoom,phi=lat*RAD,sin=Math.sin(phi),cos=Math.cos(phi),lam=lon*RAD,md=mask.data,mw=mask.width,mh=mask.height;
+  const grid=collection;
+  const borderStep=Math.max(1,Math.min(5,Math.round(4/zoom)));
+  for(let y=0;y<size;y++){
+   const py=(c-y)/r;
+   for(let x=0;x<size;x++){
+    const i=(y*size+x)*4,px=(x-c)/r,q=px*px+py*py;if(q>1){p[i+3]=0;continue;}
+    const z=Math.sqrt(1-q),la=Math.asin(clamp(py*cos+z*sin,-1,1)),lo=lam+Math.atan2(px,z*cos-py*sin);
+    const ld=((lo/RAD+180)%360+360)%360-180,ad=la/RAD;
+    const tx=clamp(Math.round((ld+180)/360*(mw-1)),0,mw-1),ty=clamp(Math.round((90-ad)/180*(mh-1)),0,mh-1);
+    const mi=(ty*mw+tx)*4,id=md[mi]+256*md[mi+1],mark=colors[id];
+    let b0,b1,b2;
+    if(!collection&&earth){const ex=clamp(Math.round((ld+180)/360*(earth.width-1)),0,earth.width-1),ey=clamp(Math.round((90-ad)/180*(earth.height-1)),0,earth.height-1),ei=(ey*earth.width+ex)*4;b0=earth.data[ei];b1=earth.data[ei+1];b2=earth.data[ei+2];
+      if(mark){b0=b0*.48+mark[0]*.52;b1=b1*.48+mark[1]*.52;b2=b2*.48+mark[2]*.52;}
+    }else{const b=mark||(id?land:ocean);b0=b[0];b1=b[1];b2=b[2];}
+    let factor=clamp(.70+.30*z-.12*px+.07*py,.48,1.1);
+    if(grid&&(Math.abs(((ld+360)%30)-15)>14.7||Math.abs(((ad+90)%30)-15)>14.7))factor*=.91;
+    if(id){
+      const right=(ty*mw+Math.min(mw-1,tx+borderStep))*4,down=(Math.min(mh-1,ty+borderStep)*mw+tx)*4;
+      if(md[right]+256*md[right+1]!==id||md[down]+256*md[down+1]!==id)factor*=collection?.66:.75;
+    }
+    const rim=Math.pow(1-z,6)*.12;
+    p[i]=Math.min(255,b0*factor+rim*90);p[i+1]=Math.min(255,b1*factor+rim*140);p[i+2]=Math.min(255,b2*factor+rim*200);p[i+3]=Math.round(Math.min(1,(1-Math.sqrt(q))*r)*255);
    }
-   ctx.putImageData(im,0,0);
-   const gloss=ctx.createRadialGradient(c-70,c-95,15,c-35,c-35,r*1.1);
-   gloss.addColorStop(0,"rgba(255,255,255,.13)");gloss.addColorStop(1,"rgba(255,255,255,0)");
-   ctx.beginPath();ctx.arc(c,c,r-1,0,Math.PI*2);ctx.fillStyle=gloss;ctx.fill();
-   ctx.strokeStyle=theme==="A"?"rgba(144,207,239,.4)":"rgba(56,97,103,.23)";ctx.lineWidth=1;ctx.stroke();
-   dirty=false;
+  }
+  ctx.putImageData(im,0,0);dirty=false;
  }
- function tick(t){
-  if(dead)return;
-  if(settings.autoRotate&&settings.animations&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&!drag&&t-last>65){lon+=.65;dirty=true;}
-  if(dirty&&(t-last>30||!last)){render();last=t;}
-  frame=requestAnimationFrame(tick);
+ function tick(){
+  frame=0;if(dead||!mask)return; if(auto()){lon=(lon+.4)%360;dirty=true;state();}
+  if(dirty)render();
+  if(auto())timer=setTimeout(()=>{timer=0;schedule()},45);
  }
- const onDown=e=>{drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture?.(e.pointerId);};
- const onMove=e=>{if(!drag)return;lon-=(e.clientX-drag.x)*.62;lat=Math.max(-75,Math.min(75,lat+(e.clientY-drag.y)*.5));drag={x:e.clientX,y:e.clientY};dirty=true;};
- const onUp=()=>{drag=null;};
- const onKey=e=>{if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home"].includes(e.key)){e.preventDefault();if(e.key==="Home"){lon=139;lat=19;}else if(e.key==="ArrowLeft")lon-=12;else if(e.key==="ArrowRight")lon+=12;else if(e.key==="ArrowUp")lat=Math.max(-75,lat-10);else lat=Math.min(75,lat+10);dirty=true;}};
- canvas.addEventListener("pointerdown",onDown);canvas.addEventListener("pointermove",onMove);canvas.addEventListener("pointerup",onUp);canvas.addEventListener("pointercancel",onUp);canvas.addEventListener("lostpointercapture",onUp);canvas.addEventListener("keydown",onKey);
- render();frame=requestAnimationFrame(tick);
- return {reset(){lon=139;lat=19;dirty=true;},destroy(){dead=true;cancelAnimationFrame(frame);}};
+ function schedule(){if(!dead&&!frame&&mask)frame=requestAnimationFrame(tick);}
+ function pt(e){const r=canvas.getBoundingClientRect();return {x:e.clientX,y:e.clientY,cx:(e.clientX-r.left)/r.width*size,cy:(e.clientY-r.top)/r.height*size};}
+ function pointerDown(e){if(e.button!==undefined&&e.button!==0)return;const p=pt(e);touches.set(e.pointerId,p);canvas.setPointerCapture?.(e.pointerId);
+  if(touches.size===1){drag=p;start=p;hasMoved=false;pinch=null;}else if(touches.size===2){const [a,b]=[...touches.values()];pinch={dist:Math.hypot(a.x-b.x,a.y-b.y),zoom};hasMoved=true;drag=null;}
+ }
+ function move(e){if(!touches.has(e.pointerId))return;const p=pt(e);touches.set(e.pointerId,p);
+  if(touches.size===2&&pinch){const [a,b]=[...touches.values()];if(pinch.dist>3)setZoom(pinch.zoom*Math.hypot(a.x-b.x,a.y-b.y)/pinch.dist);return;}
+  if(drag&&touches.size===1){if(Math.hypot(p.x-start.x,p.y-start.y)>5)hasMoved=true;lon-=(p.cx-drag.cx)*.50/zoom;lat=clamp(lat+(p.cy-drag.cy)*.48/zoom,-85,85);drag=p;dirty=true;state();schedule();}
+ }
+ function up(e){const p=pt(e),tap=e.type==="pointerup"&&touches.size===1&&!hasMoved;
+  touches.delete(e.pointerId);if(tap&&mask){const pos=invertSphere((p.cx-c)/(base*zoom),(c-p.cy)/(base*zoom),lon,lat);if(pos){const country=index.byMask.get(maskAt(mask,pos[0],pos[1]));if(country)options.onCountry?.(country.id);else options.onOcean?.();}}
+  if(touches.size===1){drag=[...touches.values()][0];hasMoved=true;}else{drag=null;pinch=null;}schedule();
+ }
+ function key(e){let ok=true;switch(e.key){case"ArrowLeft":lon-=9/zoom;break;case"ArrowRight":lon+=9/zoom;break;case"ArrowUp":lat=clamp(lat-9/zoom,-85,85);break;case"ArrowDown":lat=clamp(lat+9/zoom,-85,85);break;case"+":case"=":setZoom(zoom*1.25);break;case"-":setZoom(zoom/1.25);break;case"Home":lon=139;lat=21;zoom=1;break;default:ok=false;}if(ok){e.preventDefault();dirty=true;state();schedule();}}
+ const wheel=e=>{e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*.0018));};
+ const events=[["pointerdown",pointerDown],["pointermove",move],["pointerup",up],["pointercancel",up],["lostpointercapture",up],["keydown",key],["wheel",wheel]];
+ for(const [name,fn] of events)canvas.addEventListener(name,fn,{passive:false});
+ options.onLoading?.(true);
+ Promise.all([loadPixels("world-mask.png"),collection?Promise.resolve(null):loadPixels("earth.jpg").catch(()=>{if(!dead)options.onTextureError?.();return null;})]).then(([m,e])=>{if(dead)return;mask=m;earth=e;options.onLoading?.(false);render();schedule();state();}).catch(e=>{if(!dead)options.onError?.(e);});
+ return {zoomIn(){setZoom(zoom*1.3)},zoomOut(){setZoom(zoom/1.3)},reset(){lon=139;lat=21;zoom=1;dirty=true;state();schedule();},destroy(){dead=true;cancelAnimationFrame(frame);clearTimeout(timer);for(const [name,fn] of events)canvas.removeEventListener(name,fn);}};
 }

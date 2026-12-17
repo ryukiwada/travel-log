@@ -3,9 +3,16 @@ import {DEFAULTS,DESIGN,clone,normalizeSettings,validateImport,exportSettings} f
 import {icon,escapeHTML as esc} from "./icons.js";
 import {layout} from "./render.js";
 import {mountGlobe} from "./globe.js";
+import {mountRegionMap} from "./region-map.js";
+import {loadIndex} from "./geodata.js";
+import {VisitRepository,VISIT_KEY,visitId,direct,importVisits,exportVisits} from "./visits.js";
+import {searchResults,regionRows} from "./geo-ui.js";
 
 const storage={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)};
 const repository=new SettingsRepository(storage);
+const visits=new VisitRepository(storage);
+const geo={index:null,entries:visits.entries,country:"",region:"",filter:"all",regionQuery:"",query:"",browse:false,browseFilter:"all",error:""};
+let worldCamera=null,regionCamera=null,loadingIndex=false;
 let settings=repository.load(),active="globe",sub={trips:"memories",records:"stats"},globe=null;
 let toastTimer,confirmAction=null;
 const root=document.documentElement,app=document.getElementById("app"),dialog=document.getElementById("notice");
@@ -13,8 +20,13 @@ const navs=["globe","trips","add","records","settings"];
 const subtabs={trips:["memories","plans","wishes"],records:["stats","achievements","goals","recap"]};
 function toast(message){const t=document.getElementById("toast");t.textContent=message;t.classList.add("visible");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("visible"),2800);}
 function parseHash(){
- const [route,tab]=location.hash.slice(1).split("/");
+ const [route,tab,region]=location.hash.slice(1).split("/");
  active=navs.includes(route)?route:"globe";
+ if(active==="globe"){
+  const next=tab&&/^[A-Z0-9]{3}$/.test(tab)?tab:"";
+  if(next!==geo.country){regionCamera=null;geo.filter="all";geo.regionQuery="";}
+  geo.country=next;geo.region=next&&region&&/^[A-Za-z0-9_-]{1,40}$/.test(region)?region:"";
+ }
  if(subtabs[active] && subtabs[active].includes(tab))sub[active]=tab;
  if(!settings.showCollection&&["achievements","goals"].includes(sub.records))sub.records="stats";
 }
@@ -43,11 +55,76 @@ function render(resetScroll=false){
  if(globe){globe.destroy();globe=null;}
  applyTheme();
  if(!settings.showCollection&&["achievements","goals"].includes(sub.records))sub.records="stats";
- app.innerHTML=layout(settings,active,sub,repository.persisted);
- const canvas=document.getElementById("globe-canvas");
- if(canvas)try{globe=mountGlobe(canvas,settings);}catch(error){canvas.replaceWith(Object.assign(document.createElement("p"),{textContent:"地球儀プレビューを表示できません。"}));console.warn(error);}
+ geo.entries=visits.entries;
+ app.innerHTML=layout(settings,active,sub,repository.persisted&&visits.persisted,geo);
+ const canvas=document.getElementById("globe-canvas")||document.getElementById("region-canvas"),country=geo.index?.byId.get(geo.country);
+ const msg=document.getElementById("geo-map-message");
+ const ops={
+  onLoading:v=>{if(msg){msg.hidden=!v;msg.textContent=v?"地図を読み込み中…":"";}},
+  onError:e=>{if(msg){msg.hidden=false;msg.textContent="地図を表示できません。再読み込みしてください。";}console.warn(e);},
+  onTextureError:()=>toast("衛星画像を読み込めないためコレクション地図で表示します"),
+  onZoom:z=>{const el=document.getElementById("zoom-value");if(el)el.textContent=Math.round(z*100)+"%";}
+ };
+ if(canvas&&geo.index)try{
+  if(canvas.id==="region-canvas"&&country)globe=mountRegionMap(canvas,country,geo.index,visits.entries,settings,geo.region,{...ops,camera:regionCamera,onCamera:v=>regionCamera=v,onSelect:r=>selectRegion(r,true)});
+  else globe=mountGlobe(canvas,settings,geo.index,visits.entries,{...ops,camera:worldCamera,onCamera:v=>worldCamera=v,onCountry:c=>openGeo(c),onOcean:()=>toast("陸地をタップするか、国名を検索してください")});
+ }catch(error){if(msg){msg.hidden=false;msg.textContent="地図を表示できません。";}console.warn(error);}
+ const globalInput=document.getElementById("geo-search");if(globalInput){globalInput.value=geo.query;updateSearch();}
+ const regionalInput=document.getElementById("region-search");if(regionalInput)regionalInput.value=geo.regionQuery;
  if(resetScroll){window.scrollTo(0,0);document.getElementById("main").focus({preventScroll:true});}else window.scrollTo(0,y);
 }
+
+async function ensureIndex(){
+ if(geo.index||loadingIndex)return;loadingIndex=true;geo.error="";
+ try{geo.index=await loadIndex();if(geo.country&&!geo.index.byId.has(geo.country)){geo.country="";geo.region="";}}
+ catch(e){geo.error="地図データを読み込めませんでした。";console.warn(e);}
+ finally{loadingIndex=false;render(false);}
+}
+function updateSearch(){
+ const container=document.getElementById("geo-results");if(!container)return;
+ container.hidden=!geo.query.trim()&&!geo.browse;
+ container.innerHTML=container.hidden?"":searchResults(geo.index,geo.query,visits.entries,settings,geo.browse,geo.browseFilter);
+}
+function refreshRegionRows(){
+ const c=geo.index?.byId.get(geo.country),el=document.getElementById("region-rows");
+ if(c&&el)el.innerHTML=regionRows(c,visits.entries,settings,geo.region,geo.filter,geo.regionQuery);
+}
+function openGeo(c,r=""){
+ if(!geo.index?.byId.has(c))return;
+ if(r&&!geo.index.regionById.has(visitId(c,r)))r="";
+ geo.query="";geo.browse=false;
+ if(geo.country===c){selectRegion(r,Boolean(r));return;}
+ regionCamera=null;geo.filter="all";geo.regionQuery="";location.hash="#globe/"+c+(r?"/"+r:"");
+ if(r)setTimeout(()=>document.querySelector(".geo-registration")?.scrollIntoView({block:"nearest",behavior:"auto"}),140);
+}
+function selectRegion(r,scroll=false){
+ const c=geo.index?.byId.get(geo.country);if(!c||(r&&!geo.index.regionById.has(visitId(c.id,r))))return;
+ geo.region=r;geo.query="";geo.browse=false;
+ history.replaceState(null,"","#globe/"+c.id+(r?"/"+r:""));render(false);
+ if(scroll)requestAnimationFrame(()=>document.querySelector(".geo-registration")?.scrollIntoView({block:"nearest",behavior:settings.animations?"smooth":"auto"}));
+}
+function openWorld(browse=false){
+ geo.query="";geo.browse=browse;geo.browseFilter="all";
+ if(active==="globe"&&!geo.country){render(false);if(browse)document.getElementById("geo-search")?.focus();return;}
+ location.hash="#globe";
+}
+function validVisitKey(key){return geo.index&&(geo.index.byId.has(key)||geo.index.regionById.has(key));}
+function changeVisit(key,fn,msg="訪問情報を保存しました"){
+ if(!validVisitKey(key))return;const ok=visits.change(key,fn);
+ render(false);toast(ok?msg:"端末への保存に失敗しました。消失防止のためバックアップしてください。");
+}
+function toggleVisit(key,status){
+ if(!validVisitKey(key)||!["visited","wish","plan"].includes(status))return;
+ const e=direct(visits.entries,key);
+ if(status==="visited"&&e.visited){
+  modal("訪問済みを解除しますか？","この直接登録の訪問回数・訪問日は解除されます。他の地域や国の直接登録はそのまま残ります。",()=>changeVisit(key,x=>{x.visited=false;x.count=null;x.date="";},"訪問済みを解除しました"),"解除");return;
+ }
+ changeVisit(key,x=>x[status]=!x[status],status==="visited"?"訪問済みに登録しました":"地図のマークを更新しました");
+}
+function downloadJSON(data,filename){
+ const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);toast("ダウンロードを開始しました");
+}
+
 function update(fn,msg="設定を保存しました"){
  let next=clone(settings);fn(next);settings=normalizeSettings(next);
  const ok=repository.save(settings);render(false);toast(ok?msg:"端末に保存できませんでした。設定はこの画面内のみ有効です。");
@@ -70,9 +147,23 @@ app.addEventListener("click",e=>{
  case "accent":update(s=>s.accents[s.design]=v);break;
  case "reset-accent":update(s=>s.accents[s.design]=DEFAULTS.accents[s.design]);break;
  case "reset-map":update(s=>s.mapColors=clone(DEFAULTS.mapColors));break;
- case "globe":update(s=>s.mapStyle=v,"地球儀プレビューを切り替えました");break;
+ case "globe":update(s=>s.mapStyle=v,"地球儀を切り替えました");break;
+ case "geo-zoom-in":globe?.zoomIn();break;
+ case "geo-zoom-out":globe?.zoomOut();break;
+ case "geo-register":openWorld(true);break;
+ case "geo-browse":geo.browse=!geo.browse;geo.query="";if(document.getElementById("geo-search"))document.getElementById("geo-search").value="";updateSearch();break;
+ case "geo-browse-filter":geo.browseFilter=geo.browseFilter==="all"?"visited":"all";updateSearch();break;
+ case "geo-world":openWorld(false);break;
+ case "geo-open":openGeo(b.dataset.country,b.dataset.region||"");break;
+ case "geo-region-select":selectRegion(b.dataset.region||"",true);break;
+ case "geo-country-select":selectRegion("");break;
+ case "geo-status":toggleVisit(b.dataset.key,b.dataset.status);break;
+ case "geo-quick":toggleVisit(visitId(geo.country,b.dataset.region),"visited");break;
+ case "geo-retry":ensureIndex();break;
+ case "export-visits":downloadJSON(exportVisits(visits.entries),"tabinokiroku-visits.json");break;
+ case "import-visits":document.getElementById("import-visits-file")?.click();break;
  case "reset-globe":globe?.reset();break;
- case "feature":modal(rest.join(":"),`この機能は Phase ${v} で実装予定です。現在は画面構成・外観設定を確認できる Phase 1 です。実際のデータ登録はまだ行いません。`);break;
+ case "feature":modal(rest.join(":"),`この機能は Phase ${v} で実装予定です。現在は Phase 2 です。簡易訪問地域の登録が利用できます。`);break;
  case "export-settings":{
    const url=URL.createObjectURL(new Blob([JSON.stringify(exportSettings(settings),null,2)],{type:"application/json"}));
    const a=document.createElement("a");a.href=url;a.download="tabinokiroku-settings.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);toast("設定バックアップのダウンロードを開始しました");break;}
@@ -82,6 +173,16 @@ app.addEventListener("click",e=>{
 });
 app.addEventListener("change",async e=>{
  const t=e.target;
+ if(t.id==="region-filter"){geo.filter=t.value;refreshRegionRows();return;}
+ if(t.dataset.visitField&&validVisitKey(t.dataset.key)){
+  const key=t.dataset.key,field=t.dataset.visitField,value=t.value;
+  if(field==="count"){const n=value===""?null:Number(value);if(n!==null&&(!Number.isInteger(n)||n<1||n>100000)){toast("訪問回数は1〜100000の整数で入力してください");render(false);return;}changeVisit(key,x=>{x.count=n;});}
+  else if(field==="date"){if(value&&value>t.max){toast("未来の日付は登録できません");render(false);return;}changeVisit(key,x=>{x.date=value;});}return;
+ }
+ if(t.id==="import-visits-file"&&t.files?.length){
+  const file=t.files[0];t.value="";try{if(file.size>3000000)throw Error("ファイルが大きすぎます。");const data=importVisits(JSON.parse(await file.text()));
+   modal("訪問地域を読み込みますか？","既存の登録を優先し、バックアップ内の未登録データだけを追加します。",()=>{const ok=visits.merge(data);render(false);toast(ok?"訪問地域を復元しました":"端末への保存に失敗しました。");},"追加");}catch(error){modal("読み込みできません",error.message);}return;
+ }
  if(t.dataset.toggle){update(s=>s[t.dataset.toggle]=t.checked);return;}
  if(t.dataset.select){update(s=>s[t.dataset.select]=t.value);return;}
  if(t.dataset.color){update(s=>{if(t.dataset.color==="accent")s.accents[s.design]=t.value;else s.mapColors[t.dataset.color]=t.value;});return;}
@@ -93,6 +194,8 @@ app.addEventListener("change",async e=>{
  }
 });
 app.addEventListener("input",e=>{
+ if(e.target.id==="geo-search"){geo.query=e.target.value;geo.browse=false;updateSearch();return;}
+ if(e.target.id==="region-search"){geo.regionQuery=e.target.value;refreshRegionRows();return;}
  if(e.target.dataset.field==="nickname"){
   settings.nickname=e.target.value.slice(0,40);
   const ok=repository.save(settings);
@@ -101,5 +204,6 @@ app.addEventListener("input",e=>{
  }
 });
 window.addEventListener("hashchange",()=>{parseHash();render(true);});
-parseHash();render();
+parseHash();render();ensureIndex();
+window.addEventListener("storage",e=>{if(e.key===VISIT_KEY&&visits.persisted){visits.load();render(false);}});
 if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("PWA offline cache unavailable:",error));
