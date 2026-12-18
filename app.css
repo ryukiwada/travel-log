@@ -308,3 +308,91 @@ select,.text-input{border:1px solid var(--line);border-radius:9px;background:var
 .planning-detail>.panel+.panel{margin-top:14px}
 .planning-detail>.page-title{margin-bottom:16px}
 .planning-detail .plan-day h3 span{margin-left:6px;font-weight:400}
+
+/* Phase 5 — statistics and personal collections. Theme tokens are shared. */
+.collection-stack{display:grid;gap:15px}
+.collection-panel{display:grid;gap:14px;min-width:0}
+.collection-panel h2,.collection-panel h3{margin:0}
+.collection-panel .section-head{margin:0;gap:10px}
+.collection-controls{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+.collection-select{display:grid;gap:5px;min-width:120px;max-width:100%;flex:1}
+.collection-select>span{font-size:12px;color:var(--muted)}
+.collection-select select{min-width:0;max-width:100%;background:var(--surface2);border:1px solid var(--line);padding:10px 11px;border-radius:9px;font-size:14px}
+.collection-stat-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin:0}
+.collection-stat{min-width:0}
+.collection-stat .stat-value{font-size:clamp(22px,3vw,33px);overflow-wrap:anywhere;line-height:1.2}
+.collection-stat .stat-label{overflow-wrap:anywhere}
+.collection-stat .collection-caption{display:block;font-size:11px;margin-top:6px}
+.collection-cost-grid .stat-value{font-size:clamp(19px,3vw,29px)}
+.collection-meters,.collection-panel .meters,.collection-home-goals .meters{margin:0}
+.collection-note{line-height:1.65;margin:0}
+.collection-empty{padding:13px 0;text-align:center}
+.collection-monthly{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));align-items:end;gap:7px;min-width:0;padding:12px 2px 2px}
+.collection-month{display:grid;grid-template-rows:auto 100px auto;justify-items:center;gap:5px;min-width:0}
+.collection-month-value,.collection-month small{font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.collection-month small{color:var(--muted)}
+.collection-month-track{width:min(80%,35px);height:100px;display:flex;align-items:end;border-radius:5px;background:var(--surface2);overflow:hidden}
+.collection-month-track i{display:block;width:100%;background:var(--accent);border-radius:5px 5px 0 0}
+.collection-continent-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 25px}
+.collection-type-list{display:grid;gap:8px}
+.collection-type-list>div{display:grid;grid-template-columns:85px 1fr 48px;gap:10px;align-items:center;font-size:13px}
+.collection-type-list>div strong{text-align:right}
+.collection-country-list{display:grid;gap:0;min-width:0}
+.collection-country-row{display:flex;align-items:center;gap:10px;width:100%;padding:12px 0;border-bottom:1px solid var(--line);text-align:left;min-width:0}
+.collection-country-row:last-child{border-bottom:0}
+.collection-country-row:hover{color:var(--accent)}
+.collection-country-name{display:flex;align-items:center;gap:6px;flex:1;flex-wrap:wrap;min-width:0;overflow-wrap:anywhere}
+.collection-country-name strong{font-size:13px;max-width:100%;overflow-wrap:anywhere}
+.collection-country-data{font-size:12px;display:grid;flex-shrink:0;text-align:right}
+.collection-country-data small{color:var(--muted);font-size:11px}
+.collection-dot{width:9px;height:9px;flex:none;border-radius:50%;border:1px solid var(--muted)}
+.collection-dot.visited{background:var(--accent);border:0}
+.collection-rank-number{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;width:20px;flex:none}
+.collection-pagination{display:flex;align-items:center;justify-content:center;gap:14px}
+.collection-rank .rank-card{padding:4px 0 12px}
+.collection-rank-copy{min-width:0;overflow-wrap:anywhere}
+.collection-rank-copy>strong{display:block;font-size:19px}
+.collection-rank-copy>small{font-size:11px;letter-spacing:.08em;color:var(--accent);font-weight:700}
+.collection-rank .button{width:100%;margin-top:12px}
+.collection-home-goals{border-top:1px solid var(--line);padding-top:14px;margin-top:14px;display:grid;gap:12px}
+.collection-home-goals h3{font-size:14px}
+.collection-badges{grid-template-columns:repeat(auto-fit,minmax(135px,1fr));margin-top:0}
+.collection-badges .achievement{padding:14px 8px;min-height:175px;align-items:center;justify-content:center}
+.collection-badges .achievement.earned{border-color:color-mix(in srgb,#b18a42 60%,var(--line));background:color-mix(in srgb,#c9a357 6%,var(--surface))}
+.collection-badges .achievement.earned strong{color:var(--text)}
+.collection-badges .achievement .track{width:85%;height:6px;margin:3px 0}
+.collection-badge-progress{font-size:11px;font-weight:600}
+.achievement.earned .collection-badge-progress{color:var(--accent)}
+.collection-group-title{font-size:15px;color:var(--muted);margin-top:5px}
+.collection-goal-form{display:grid;gap:14px}
+.collection-goal-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.collection-goal-grid .trip-field{min-width:0}
+.collection-panel .button-row{flex-wrap:wrap}
+.collection-recap-hero{padding:25px;display:grid;gap:6px;background:linear-gradient(125deg,color-mix(in srgb,var(--accent) 17%,var(--surface)),var(--surface) 65%);border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line))}
+.collection-recap-hero>span{letter-spacing:.16em;font-size:11px}
+.collection-recap-hero h2{font-size:27px}
+.collection-recap-number{font-size:52px;color:var(--accent);font-weight:800;line-height:1.2;letter-spacing:-.04em}
+.collection-recap-number small{font-size:18px;color:var(--text);font-weight:500;letter-spacing:normal}
+.collection-place-list{display:flex;flex-wrap:wrap;gap:7px}
+.collection-place-list button{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.collection-highlights{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.collection-highlight{border:1px solid var(--line);border-radius:var(--r);background:var(--surface2);padding:12px;display:grid;gap:6px;text-align:left;min-width:0;overflow-wrap:anywhere}
+.collection-highlight>span:last-child{display:flex;align-items:center;justify-content:space-between;color:var(--accent);font-size:13px}
+@media(max-width:650px){
+ .collection-stack{gap:12px}
+ .collection-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .collection-continent-grid{grid-template-columns:1fr}
+ .collection-goal-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .collection-badges{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .collection-badges .achievement{min-height:159px}
+ .collection-monthly{gap:3px}
+ .collection-month small,.collection-month-value{font-size:10px}
+ .collection-month{grid-template-rows:auto 75px auto}
+ .collection-month-track{height:75px}
+ .collection-select{min-width:110px}
+ .collection-highlights{grid-template-columns:1fr}
+}
+.collection-annual-list{display:grid;gap:11px}
+.collection-annual-row{display:grid;grid-template-columns:57px minmax(0,1fr) 48px;gap:11px;align-items:center;font-size:13px}
+.collection-annual-row>strong:last-child{text-align:right}
+.collection-annual-row div small{font-size:11px;color:var(--muted);overflow-wrap:anywhere}

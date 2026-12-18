@@ -153,6 +153,7 @@ export function createTripController({render,toast,modal,downloadJSON,getIndex,o
    case "trip-remove-note":if(draft)modal("思い出を削除しますか？","このメモを旅行から外します。",()=>{draft.timeline=draft.timeline.filter(n=>n.id!==value);dirty();render(false);},"削除");break;
    case "trip-photo":showPhoto(value);break;
    case "trip-map":{const [c,r]=value.split("/");openGeo(c,r||"");break;}
+   case "trip-filter-year":state.filters={query:"",year:value,tag:"",place:"",order:"recent"};routeTo("list");break;
    case "trip-filter-place":state.filters={query:"",year:"",tag:"",place:value,order:"recent"};routeTo("list");break;
    case "trip-clear-place":state.filters.place="";render(false);break;
    case "trip-export":exportData();break;

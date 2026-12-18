@@ -11,10 +11,14 @@ import {deriveVisitEntries} from "./trips-model.js";
 import {createTripController} from "./trip-controller.js";
 import {createPlanningController} from "./planning-controller.js";
 import {derivePlanningEntries} from "./planning-model.js";
+import {GoalRepository,GOALS_KEY,exportGoals,importGoals} from "./collection-store.js";
+import {goalMetrics,yearNow} from "./collection-model.js";
 
 const storage={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)};
 const repository=new SettingsRepository(storage);
 const visits=new VisitRepository(storage);
+const goals=new GoalRepository(storage);
+const collection={period:"all",scope:"all",countryMode:"visited",continent:"all",countryPage:0,badgeFilter:"all",goalYear:yearNow(),recapYear:yearNow(),goalDrafts:Object.create(null)};
 const geo={index:null,entries:visits.entries,country:"",region:"",filter:"all",regionQuery:"",query:"",browse:false,browseFilter:"all",error:""};
 let worldCamera=null,regionCamera=null,loadingIndex=false;
 let settings=repository.load(),active="globe",sub={trips:"memories",records:"stats"},globe=null;
@@ -66,8 +70,8 @@ function render(resetScroll=false){
  applyTheme();
  if(!settings.showCollection&&["achievements","goals"].includes(sub.records))sub.records="stats";
  trip.clearUrls();
- geo.manualEntries=visits.entries;geo.entries=derivePlanningEntries(deriveVisitEntries(visits.entries,trip.state.items),planning.state.items,trip.state.items);geo.tripState=trip.state;geo.planningState=planning.state;
- app.innerHTML=layout(settings,active,sub,repository.persisted&&visits.persisted&&!trip.state.error&&!planning.state.error,geo,trip.state);
+ geo.manualEntries=visits.entries;geo.entries=derivePlanningEntries(deriveVisitEntries(visits.entries,trip.state.items),planning.state.items,trip.state.items);geo.tripState=trip.state;geo.planningState=planning.state;geo.collectionState={...collection,goals:goals.records,goalError:goals.error};
+ app.innerHTML=layout(settings,active,sub,repository.persisted&&visits.persisted&&!trip.state.error&&!planning.state.error&&goals.persisted,geo,trip.state);
  const canvas=document.getElementById("globe-canvas")||document.getElementById("region-canvas"),country=geo.index?.byId.get(geo.country);
  const msg=document.getElementById("geo-map-message");
  const ops={
@@ -155,6 +159,12 @@ app.addEventListener("click",e=>{
  if(trip.action(type,v)||planning.action(type,v,rest))return;
  switch(type){
  case "go":navigate(v,rest[0]);break;
+ case "collection-map":{const [c,r]=v.split("/");openGeo(c,r||"");break;}
+ case "collection-page":collection.countryPage=Math.max(0,collection.countryPage+(v==="next"?1:-1));render(false);break;
+ case "collection-goal-discard":delete collection.goalDrafts[collection.goalYear];goals.load();render(false);toast("保存済みの目標に戻しました");break;
+ case "collection-goal-delete":{const year=collection.goalYear,revision=goals.records[year]?.revision||0;modal("この年の目標を削除しますか？","旅行記録や訪問地域には影響しません。編集中の目標も破棄します。",()=>{try{goals.save(year,{},revision);delete collection.goalDrafts[year];toast("目標を削除しました");}catch(e){modal("削除できませんでした",e.message);}render(false);},"削除");break;}
+ case "collection-goal-export":if(goals.persisted)downloadJSON(exportGoals(goals.records),"tabinokiroku-goals.json");else modal("書き出せません",goals.error);break;
+ case "collection-goal-import":document.getElementById("import-goals-file")?.click();break;
  case "design":update(s=>s.design=v,DESIGN[v].name+"に切り替えました");break;
  case "accent":update(s=>s.accents[s.design]=v);break;
  case "reset-accent":update(s=>s.accents[s.design]=DEFAULTS.accents[s.design]);break;
@@ -176,7 +186,7 @@ app.addEventListener("click",e=>{
  case "export-visits":downloadJSON(exportVisits(visits.entries),"tabinokiroku-visits.json");break;
  case "import-visits":document.getElementById("import-visits-file")?.click();break;
  case "reset-globe":globe?.reset();break;
- case "feature":modal(rest.join(":"),`この機能は Phase ${v} で実装予定です。現在は Phase 4 です。旅行の思い出・旅行予定・行きたい場所の登録が利用できます。`);break;
+ case "feature":modal(rest.join(":"),`この機能は Phase ${v} で実装予定です。現在は Phase 5 です。旅行の思い出・旅行予定・行きたい場所の登録が利用できます。`);break;
  case "export-settings":{
    const url=URL.createObjectURL(new Blob([JSON.stringify(exportSettings(settings),null,2)],{type:"application/json"}));
    const a=document.createElement("a");a.href=url;a.download="tabinokiroku-settings.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);toast("設定バックアップのダウンロードを開始しました");break;}
@@ -187,6 +197,16 @@ app.addEventListener("click",e=>{
 app.addEventListener("change",async e=>{
  const t=e.target;
  if(trip.change(t)||planning.change(t))return;
+ if(t.id==="collection-period"){collection.period=["all","unknown"].includes(t.value)?t.value:Number(t.value);collection.countryPage=0;render(false);return;}
+ if(t.id==="collection-scope"){collection.scope=t.value;render(false);return;}
+ if(t.id==="collection-continent"){collection.continent=t.value;collection.countryPage=0;render(false);return;}
+ if(t.id==="collection-country-mode"){collection.countryMode=t.value;collection.countryPage=0;render(false);return;}
+ if(t.id==="collection-badge-filter"){collection.badgeFilter=t.value;render(false);return;}
+ if(t.id==="collection-goal-year"){collection.goalYear=Number(t.value);render(false);return;}
+ if(t.id==="collection-recap-year"){collection.recapYear=Number(t.value);render(false);return;}
+ if(t.id==="import-goals-file"&&t.files?.length){
+  const f=t.files[0];t.value="";try{if(f.size>1000000)throw Error("ファイルが大きすぎます。");const data=importGoals(JSON.parse(await f.text()));modal("旅行目標を読み込みますか？","既存の年を優先し、バックアップ内の未登録年だけを追加します。",()=>{try{const n=goals.merge(data);toast(n+"年分の旅行目標を復元しました");}catch(e){modal("復元できませんでした",e.message);}render(false);},"追加");}catch(e){modal("読み込みできません",e.message);}return;
+ }
  if(t.id==="region-filter"){geo.filter=t.value;refreshRegionRows();return;}
  if(t.dataset.visitField&&validVisitKey(t.dataset.key)){
   const key=t.dataset.key,field=t.dataset.visitField,value=t.value;
@@ -209,6 +229,11 @@ app.addEventListener("change",async e=>{
 });
 app.addEventListener("input",e=>{
  if(trip.input(e.target)||planning.input(e.target))return;
+ if(e.target.dataset.goalMetric&&goalMetrics.some(m=>m.id===e.target.dataset.goalMetric)){
+  const year=collection.goalYear,base=goals.records[year],draft=collection.goalDrafts[year]||{revision:base?.revision||0,targets:{...(base?.targets||{})}};
+  draft.targets[e.target.dataset.goalMetric]=e.target.value;collection.goalDrafts[year]=draft;
+  const msg=document.getElementById("collection-goal-status");if(msg)msg.textContent="未保存の変更があります。";return;
+ }
  if(e.target.id==="geo-search"){geo.query=e.target.value;geo.browse=false;updateSearch();return;}
  if(e.target.id==="region-search"){geo.regionQuery=e.target.value;refreshRegionRows();return;}
  if(e.target.dataset.field==="nickname"){
@@ -219,7 +244,8 @@ app.addEventListener("input",e=>{
  }
 });
 window.addEventListener("hashchange",()=>{parseHash();render(true);});
-app.addEventListener("submit",e=>{if(e.target.id==="trip-form"){e.preventDefault();trip.save();}else if(e.target.id==="planning-form"){e.preventDefault();planning.save();}});
+window.addEventListener("beforeunload",e=>{if(Object.keys(collection.goalDrafts).length){e.preventDefault();e.returnValue="";}});
+app.addEventListener("submit",e=>{if(e.target.id==="trip-form"){e.preventDefault();trip.save();}else if(e.target.id==="planning-form"){e.preventDefault();planning.save();}else if(e.target.id==="collection-goals-form"){e.preventDefault();const year=collection.goalYear,base=goals.records[year],draft=collection.goalDrafts[year];const values=Object.fromEntries([...e.target.querySelectorAll("[data-goal-metric]")].map(n=>[n.dataset.goalMetric,n.value]));try{goals.save(year,values,draft?.revision??base?.revision??0);delete collection.goalDrafts[year];toast("年間目標を保存しました");}catch(error){modal("目標を保存できませんでした",error.message);}render(false);}});
 parseHash();render();ensureIndex();trip.load();planning.load();
-window.addEventListener("storage",e=>{if(e.key===VISIT_KEY&&visits.persisted){visits.load();render(false);}});
+window.addEventListener("storage",e=>{if(e.key===VISIT_KEY&&visits.persisted){visits.load();render(false);}else if(e.key===GOALS_KEY){goals.load();render(false);}});
 if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("PWA offline cache unavailable:",error));
